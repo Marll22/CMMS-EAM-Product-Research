@@ -14,14 +14,62 @@ specific launch-point + event combination.
 | Folder | What's in it | Sample count |
 |---|---|---|
 | `_utils/` | Shared library module imported by other scripts | 1 |
-| `field_validators/` | ATTRIBUTE launch points (validate / init / action / listfilter) | 8 |
-| `object_scripts/` | OBJECT launch points (init / add / save_before / save_after) | 8 |
-| `cron_tasks/` | CRONTASK launch points | 4 |
+| `field_validators/` | ATTRIBUTE launch points (validate / init / action / listfilter) | 15 |
+| `object_scripts/` | OBJECT launch points (init / add / save_before / save_after) | 10 |
+| `cron_tasks/` | CRONTASK launch points | 7 |
 | `escalation_actions/` | ACTION launch points invoked by Escalations | 2 |
 | `workflow_actions/` | ACTION launch points invoked from Workflow nodes | 2 |
 | `status_handlers/` | OBJECT validate-event handlers gating status transitions | 2 |
 | `publish_channels/` | Outbound integration — PUBLISH channel user-exit scripts | 2 |
 | `enterprise_services/` | Inbound integration — SUBSCRIBE / enterprise service exits | 2 |
+
+## Domain index
+
+If you're learning by domain rather than launch-point type:
+
+### WORKORDER (10 scripts)
+| Script | Purpose |
+|---|---|
+| `field_validators/workorder.description.action.py` | Trim + capitalize description |
+| `field_validators/workorder.targstartdate.init.py` | Default target start date by priority |
+| `field_validators/workorder.assetnum.action.py` | Cascade LOCATION/FAILURECODE/GLACCOUNT from ASSET |
+| `object_scripts/workorder.obj.init.py` | UI-flag branching by WORKTYPE |
+| `object_scripts/workorder.obj.add.py` | Default REPORTEDBY / WOPRIORITY / WORKTYPE |
+| `object_scripts/workorder.obj.save.before.py` | Multi-rule pre-save validation hub |
+| `object_scripts/workorder.obj.save.after.py` | Audit row to TMG_WO_AUDIT |
+| `object_scripts/workorder.obj.complete.precondition.py` | Block COMP if open SAFETY/ISSUE worklog entries |
+| `status_handlers/workorder.status.handler.py` | Allowed status transitions |
+| `escalation_actions/workorder.action.escalateaging.py` | Bump priority on aging WO |
+| `workflow_actions/workorder.action.notifyapprover.py` | Workflow approval notification |
+| `cron_tasks/tmg_dailywoexpiry.cron.action.py` | Notify on WOs expiring within 7 days |
+| `cron_tasks/tmg_autoclose_oldcomp.cron.action.py` | Auto-CLOSE WOs in COMP > 30 days |
+| `cron_tasks/tmg_archiveoldrecords.cron.action.py` | Archive WOs closed > retention |
+| `cron_tasks/tmg_emailnotifications.cron.action.py` | Daily WO digest email |
+| `publish_channels/publish.workorder.outbound.py` | Filter + mask outbound WO publish |
+
+### ASSET / LOCATIONS (7 scripts)
+| Script | Purpose |
+|---|---|
+| `field_validators/asset.tmg_serialnum.init.py` | Toggle SERIALNUM read-only by ROTATING flag |
+| `field_validators/asset.parent.validate.py` | Reject circular ASSET parent hierarchies |
+| `field_validators/asset.location.action.py` | Write ASSETTRANS row on location change |
+| `field_validators/locations.parent.action.py` | Cascade FAILURECODE / GLACCOUNT from parent |
+| `field_validators/locations.parent.validate.py` | Reject circular LOCATION parents + cross-site links |
+| `object_scripts/asset.obj.add.py` | Default custom TMG_ fields on new ASSET |
+| `cron_tasks/tmg_warrantyexpiry.cron.action.py` | Flag assets within warranty-expiration window |
+| `publish_channels/publish.asset.outbound.py` | Filter decommissioned + enrich with location GL |
+
+### INVENTORY (8 scripts)
+| Script | Purpose |
+|---|---|
+| `field_validators/inventory.curbal.validate.py` | Reject negative current balance |
+| `field_validators/inventory.avgcost.validate.py` | Reject AVGCOST changes > 50% deviation |
+| `field_validators/invuse.quantity.validate.py` | Block issue that would drop CURBAL below safety stock |
+| `field_validators/item.itemnum.listfilter.py` | Restrict ITEM lookup to in-stock items at site |
+| `object_scripts/inventory.obj.save.before.py` | Enforce REORDERPOINT≤MAXLEVEL, SAFETY≤REORDERPOINT |
+| `object_scripts/inventory.obj.save.after.py` | Trigger reorder flag when CURBAL ≤ REORDERPOINT |
+| `cron_tasks/tmg_inventoryreorder.cron.action.py` | Process reorder flags → create PRs |
+| `cron_tasks/tmg_abcclassify.cron.action.py` | A/B/C inventory classification by 12-mo usage |
 
 ## Conventions
 
