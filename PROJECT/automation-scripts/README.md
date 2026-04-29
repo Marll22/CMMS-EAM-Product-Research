@@ -20,6 +20,8 @@ specific launch-point + event combination.
 | `escalation_actions/` | ACTION launch points invoked by Escalations | 2 |
 | `workflow_actions/` | ACTION launch points invoked from Workflow nodes | 2 |
 | `status_handlers/` | OBJECT validate-event handlers gating status transitions | 2 |
+| `publish_channels/` | Outbound integration — PUBLISH channel user-exit scripts | 2 |
+| `enterprise_services/` | Inbound integration — SUBSCRIBE / enterprise service exits | 2 |
 
 ## Conventions
 
@@ -89,6 +91,26 @@ Every script in this catalog follows these rules — copy them into yours:
 ### `status_handlers/`
 - **workorder.status.handler.py** — Allowed transition map
 - **po.status.handler.py** — Transition map + POLINE precondition
+
+### `publish_channels/` (outbound integration)
+- **publish.workorder.outbound.py** — Filter (skip CAN/WAPPR), mask LEAD field, `irData.setStop`
+- **publish.asset.outbound.py** — Filter decommissioned, enrich with location GL via cross-MBO lookup
+
+### `enterprise_services/` (inbound integration)
+- **sync.invoice.inbound.py** — Validate vendor exists, compute pretax total from INVOICELINE
+- **sync.person.inbound.py** — Normalize email; block DELETE when open WORKORDERs exist
+
+## Integration patterns demonstrated
+
+| Pattern | Where |
+|---|---|
+| Skip an outbound message (`irData.setStop(True)`) | publish.workorder.outbound, publish.asset.outbound |
+| Mask outbound field (`irData.setAsString`) | publish.workorder.outbound |
+| Enrich outbound message via cross-MBO lookup | publish.asset.outbound |
+| Reject inbound via `MXApplicationException` | sync.invoice.inbound |
+| Compute defaults from child rows on inbound | sync.invoice.inbound |
+| Branch on inbound action code (Add/Change/Delete) | sync.person.inbound |
+| Block delete via cross-MBO precondition | sync.person.inbound |
 
 ## How to use these as templates
 

@@ -1,0 +1,10 @@
+{
+  "//": "Maximo automation scripts run on Jython 2.7 inside Maximo's JVM. They import psdi.* (IBM Maximo runtime, not a Python package) and use implicit variables (mbo, mboset, irData, service, errorgroup, errormsg) that the Maximo engine injects at runtime. Static type-checkers cannot resolve these — exclude the script folders from analysis.",
+  "exclude": [
+    "PROJECT/automation-scripts/**",
+    "PROJECT/integration_scripts/**",
+    "PROJECT/conversion-catalog/templates/**"
+  ],
+  "reportMissingImports": "none",
+  "reportUndefinedVariable": "none"
+}
