@@ -1,11 +1,11 @@
 # =============================================================================
 # Script Information
 # =============================================================================
-# Script Name: TMG_PUBLISH_ASSET_OUTBOUND
-# Launch Point Name: TMG_PUBLISH_ASSET_OUTBOUND
-# Launch Point Type: PUBLISH (Integration — Publish Channel User Exit)
+# Script Name: TMG_PUBLISH_ASSET_PROCESSOUT
+# Launch Point Name: TMG_PUBLISH_ASSET_PROCESSOUT
+# Launch Point Type: PUBLISH (Process Out)
 # Channel: TMG_ASSET_OUT
-# Exit Type: PROCESSING (out)
+# Exit: PROCESSOUT
 # Active: True
 #
 # =============================================================================
@@ -93,17 +93,17 @@ process_asset_outbound()
 # Script Configuration
 # =============================================================================
 scriptConfig = {
-    "autoscript": "TMG_PUBLISH_ASSET_OUTBOUND",
+    "autoscript": "TMG_PUBLISH_ASSET_PROCESSOUT",
     "description": "Filter decommissioned ASSETs and enrich outbound messages with location GL.",
     "version": "1.0.0",
     "active": True,
     "logLevel": "INFO",
     "scriptLaunchPoints": [{
-        "launchPointName": "TMG_PUBLISH_ASSET_OUTBOUND",
+        "launchPointName": "TMG_PUBLISH_ASSET_PROCESSOUT",
         "launchPointType": "PUBLISH",
         "active": True,
         "publishChannel": "TMG_ASSET_OUT",
-        "exitType": "PROCESSING",
+        "exitType": "PROCESSOUT",
         "description": "Outbound ASSET processing exit."
     }]
 }

@@ -1,11 +1,11 @@
 # =============================================================================
 # Script Information
 # =============================================================================
-# Script Name: TMG_SYNC_INVOICE_INBOUND
-# Launch Point Name: TMG_SYNC_INVOICE_INBOUND
-# Launch Point Type: SUBSCRIBE (Integration — Enterprise Service / Subscribe)
+# Script Name: TMG_SYNC_INVOICE_PROCESSIN
+# Launch Point Name: TMG_SYNC_INVOICE_PROCESSIN
+# Launch Point Type: SUBSCRIBE (Process In)
 # Service: TMG_INVOICE_IN
-# Exit Type: PROCESSING (in)
+# Exit: PROCESSIN
 # Active: True
 #
 # =============================================================================
@@ -105,17 +105,17 @@ process_inbound_invoice()
 # Script Configuration
 # =============================================================================
 scriptConfig = {
-    "autoscript": "TMG_SYNC_INVOICE_INBOUND",
+    "autoscript": "TMG_SYNC_INVOICE_PROCESSIN",
     "description": "Validate vendor + compute pretax total on inbound INVOICE messages.",
     "version": "1.0.0",
     "active": True,
     "logLevel": "INFO",
     "scriptLaunchPoints": [{
-        "launchPointName": "TMG_SYNC_INVOICE_INBOUND",
+        "launchPointName": "TMG_SYNC_INVOICE_PROCESSIN",
         "launchPointType": "SUBSCRIBE",
         "active": True,
         "enterpriseService": "TMG_INVOICE_IN",
-        "exitType": "PROCESSING",
+        "exitType": "PROCESSIN",
         "description": "Inbound INVOICE enterprise service processing exit."
     }]
 }

@@ -20,8 +20,7 @@ specific launch-point + event combination.
 | `escalation_actions/` | ACTION launch points invoked by Escalations | 2 |
 | `workflow_actions/` | ACTION launch points invoked from Workflow nodes | 2 |
 | `status_handlers/` | OBJECT validate-event handlers gating status transitions | 2 |
-| `publish_channels/` | Outbound integration — PUBLISH channel user-exit scripts | 2 |
-| `enterprise_services/` | Inbound integration — SUBSCRIBE / enterprise service exits | 2 |
+| `integration_scripts/` | All integration exits — PUBLISH / SUBSCRIBE / OBJECTSTRUCTURE; differentiated by filename prefix (`publish.*` / `sync.*` / `os.*`) | 30 |
 
 ## Domain index
 
@@ -45,7 +44,15 @@ If you're learning by domain rather than launch-point type:
 | `cron_tasks/tmg_autoclose_oldcomp.cron.action.py` | Auto-CLOSE WOs in COMP > 30 days |
 | `cron_tasks/tmg_archiveoldrecords.cron.action.py` | Archive WOs closed > retention |
 | `cron_tasks/tmg_emailnotifications.cron.action.py` | Daily WO digest email |
-| `publish_channels/publish.workorder.outbound.py` | Filter + mask outbound WO publish |
+| `integration_scripts/publish.workorder.processout.py` | Filter + mask outbound WO publish |
+| `integration_scripts/publish.workorder.eventfilter.py` | Suppress no-op WO publishes |
+| `integration_scripts/publish.workorder.userexitout.py` | Enrich outbound WO with computed fields |
+| `integration_scripts/publish.workorder.setuservalue.py` | Per-attribute outbound value transform |
+| `integration_scripts/sync.workorder.processin.py` | Inbound WO main processing |
+| `integration_scripts/sync.workorder.userexitin.py` | Pre-mapping inbound WO normalization |
+| `integration_scripts/sync.workorder.userexitout.py` | Post-save audit row for inbound WO |
+| `integration_scripts/os.mxapiwo.processin.py` | REST inbound WO authorization |
+| `integration_scripts/os.mxapiwo.processout.py` | REST outbound WO derived fields |
 
 ### ASSET / LOCATIONS (7 scripts)
 | Script | Purpose |
@@ -57,7 +64,10 @@ If you're learning by domain rather than launch-point type:
 | `field_validators/locations.parent.validate.py` | Reject circular LOCATION parents + cross-site links |
 | `object_scripts/asset.obj.add.py` | Default custom TMG_ fields on new ASSET |
 | `cron_tasks/tmg_warrantyexpiry.cron.action.py` | Flag assets within warranty-expiration window |
-| `publish_channels/publish.asset.outbound.py` | Filter decommissioned + enrich with location GL |
+| `integration_scripts/publish.asset.processout.py` | Filter decommissioned + enrich with location GL |
+| `integration_scripts/publish.asset.eventfilter.py` | Allowlist-driven ASSET event filter |
+| `integration_scripts/sync.asset.processin.py` | Inbound ASSET serial uniqueness + location check |
+| `integration_scripts/os.mxapiasset.processin.py` | REST inbound ASSET site-access auth |
 
 ### INVENTORY (8 scripts)
 | Script | Purpose |
@@ -140,24 +150,14 @@ Every script in this catalog follows these rules — copy them into yours:
 - **workorder.status.handler.py** — Allowed transition map
 - **po.status.handler.py** — Transition map + POLINE precondition
 
-### `publish_channels/` (outbound integration)
-- **publish.workorder.outbound.py** — Filter (skip CAN/WAPPR), mask LEAD field, `irData.setStop`
-- **publish.asset.outbound.py** — Filter decommissioned, enrich with location GL via cross-MBO lookup
+### `integration_scripts/` (all integration exits, flat folder)
 
-### `enterprise_services/` (inbound integration)
-- **sync.invoice.inbound.py** — Validate vendor exists, compute pretax total from INVOICELINE
-- **sync.person.inbound.py** — Normalize email; block DELETE when open WORKORDERs exist
+30 scripts covering every Maximo integration launch-point exit type, differentiated by filename prefix:
+- `publish.*` — Publish Channel (outbound) — 12 scripts: processout, eventfilter, userexitout, setuservalue
+- `sync.*` — Enterprise Service (inbound) — 12 scripts: processin, userexitin, userexitout
+- `os.*` — Object Structure (REST/MIF) — 6 scripts: processin, processout, userexit
 
-## Integration patterns demonstrated
-
-| Pattern | Where |
-|---|---|
-| Skip an outbound message (`irData.setStop(True)`) | publish.workorder.outbound, publish.asset.outbound |
-| Mask outbound field (`irData.setAsString`) | publish.workorder.outbound |
-| Enrich outbound message via cross-MBO lookup | publish.asset.outbound |
-| Reject inbound via `MXApplicationException` | sync.invoice.inbound |
-| Compute defaults from child rows on inbound | sync.invoice.inbound |
-| Branch on inbound action code (Add/Change/Delete) | sync.person.inbound |
+See `integration_scripts/README.md` for the full naming-convention table and per-script catalog.
 | Block delete via cross-MBO precondition | sync.person.inbound |
 
 ## How to use these as templates

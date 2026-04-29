@@ -1,11 +1,11 @@
 # =============================================================================
 # Script Information
 # =============================================================================
-# Script Name: TMG_SYNC_PERSON_INBOUND
-# Launch Point Name: TMG_SYNC_PERSON_INBOUND
-# Launch Point Type: SUBSCRIBE (Integration — Enterprise Service / Subscribe)
+# Script Name: TMG_SYNC_PERSON_PROCESSIN
+# Launch Point Name: TMG_SYNC_PERSON_PROCESSIN
+# Launch Point Type: SUBSCRIBE (Process In)
 # Service: TMG_PERSON_IN
-# Exit Type: PROCESSING (in)
+# Exit: PROCESSIN
 # Active: True
 #
 # =============================================================================
@@ -101,17 +101,17 @@ process_inbound_person()
 # Script Configuration
 # =============================================================================
 scriptConfig = {
-    "autoscript": "TMG_SYNC_PERSON_INBOUND",
+    "autoscript": "TMG_SYNC_PERSON_PROCESSIN",
     "description": "Normalize email + block PERSON delete when open WOs exist.",
     "version": "1.0.0",
     "active": True,
     "logLevel": "INFO",
     "scriptLaunchPoints": [{
-        "launchPointName": "TMG_SYNC_PERSON_INBOUND",
+        "launchPointName": "TMG_SYNC_PERSON_PROCESSIN",
         "launchPointType": "SUBSCRIBE",
         "active": True,
         "enterpriseService": "TMG_PERSON_IN",
-        "exitType": "PROCESSING",
+        "exitType": "PROCESSIN",
         "description": "Inbound PERSON enterprise service processing exit."
     }]
 }

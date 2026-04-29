@@ -1,11 +1,11 @@
 # =============================================================================
 # Script Information
 # =============================================================================
-# Script Name: TMG_PUBLISH_WORKORDER_OUTBOUND
-# Launch Point Name: TMG_PUBLISH_WORKORDER_OUTBOUND
-# Launch Point Type: PUBLISH (Integration — Publish Channel User Exit)
+# Script Name: TMG_PUBLISH_WORKORDER_PROCESSOUT
+# Launch Point Name: TMG_PUBLISH_WORKORDER_PROCESSOUT
+# Launch Point Type: PUBLISH (Process Out)
 # Channel: TMG_WORKORDER_OUT
-# Exit Type: PROCESSING / EXTSYSEXITCLASS  (out)
+# Exit: PROCESSOUT
 # Active: True
 #
 # =============================================================================
@@ -85,17 +85,17 @@ process_outbound()
 # Script Configuration
 # =============================================================================
 scriptConfig = {
-    "autoscript": "TMG_PUBLISH_WORKORDER_OUTBOUND",
+    "autoscript": "TMG_PUBLISH_WORKORDER_PROCESSOUT",
     "description": "Filter and mask outbound WORKORDER publish messages.",
     "version": "1.0.0",
     "active": True,
     "logLevel": "INFO",
     "scriptLaunchPoints": [{
-        "launchPointName": "TMG_PUBLISH_WORKORDER_OUTBOUND",
+        "launchPointName": "TMG_PUBLISH_WORKORDER_PROCESSOUT",
         "launchPointType": "PUBLISH",
         "active": True,
         "publishChannel": "TMG_WORKORDER_OUT",
-        "exitType": "PROCESSING",
+        "exitType": "PROCESSOUT",
         "description": "Outbound WORKORDER processing exit."
     }]
 }
