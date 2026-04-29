@@ -1,0 +1,213 @@
+# Java Compiled Files
+*.nar
+
+# Build Directories
+target/
+build/
+out/
+bin/
+dist/
+
+# IDE Files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+.metadata/
+
+# Eclipse
+.metadata
+.recommenders/
+RemoteSystemsTempFiles/
+
+# Maven
+.mvn/
+mvnw
+mvnw.cmd
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+
+# Gradle
+.gradle/
+gradle/
+gradlew
+gradlew.bat
+
+# Package Files
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# Logs
+*.log
+logs/
+*.log.*
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary Files
+*.tmp
+*.temp
+*.swp
+*~
+.~lock.*
+
+# Large Binary Dependencies (in new TOOLS/sdk location)
+TOOLS/sdk/TOOLS/sdk/manage-sdk/lib/*.jar
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/maximo/lib/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/deployment/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/businessobjects/classes/
+
+# Maximo Build Artifacts
+TOOLS/sdk/TOOLS/sdk/manage-sdk/businessobjects/fastunittest/
+*.ear
+*.ejbjar
+maximo.ear
+maximoear/
+
+# Documentation (optional - keep only essential docs)
+*.pdf
+*.doc
+*.docx
+
+# Keep only source code and essential config
+# The following should be KEPT (not ignored):
+# - REFERENCE/source-code/**/*.java (all source files)
+# - TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/maximo/**/*.xml
+# - pom.xml or build configuration files
+# - README.md and documentation markdown files
+# - .vscode/tasks.json (VS Code tasks)
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+env/
+ENV/
+
+# Reports (keep the important ones)
+UTILITIES/reports/*/*.csv
+UTILITIES/reports/*/*.json
+
+# Backup files
+*.bak
+*.backup
+*_backup.*
+*_old.*
+
+# Specific large files to exclude (in new TOOLS/sdk location)
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/maximo/maximouiweb/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/maximo/mboejb/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/maximo/meaweb/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/graphite/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/maximormiregistry/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/applications/mmstandalone/
+
+# Additional Maximo folders to exclude (in new TOOLS/sdk location)
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/ORACLEAPIS/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/reports/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/resources/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/testcases/
+TOOLS/sdk/TOOLS/sdk/manage-sdk/MASDKMXOB/maximo/tools/
+
+# Build and deployment scripts
+*.sh
+*.bat
+*.cmd
+*.ps1
+!recategorize.ps1
+*.xml
+!pom.xml
+!**/src/**/**.xml
+build*.xml
+deploy*.xml
+*.build.num
+
+# Node modules (if any)
+node_modules/
+
+# Test outputs
+test-output/
+test-results/
+coverage/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Certificate and key files
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.truststore
+*.cer
+*.key
+*.pem
+
+# Environment files (secrets)
+.env
+.env.local
+.env.*.local
+
+# Sensitive configuration
+*password*
+*secret*
+credentials.properties
+
+# -----------------------------------------------
+# ORGANIZED DIRECTORY STRUCTURE
+# PROJECT/, REFERENCE/, TOOLS/, UTILITIES/ are tracked
+# Old root-level directories are excluded below
+# -----------------------------------------------
+
+# Ignore TOOLS/sdk binaries (large files)
+TOOLS/sdk/**/*.jar
+TOOLS/sdk/**/*.ear
+TOOLS/sdk/**/*.war
+TOOLS/sdk/**/classes/
+TOOLS/sdk/**/lib/
+TOOLS/sdk/**/deployment/
+
+# Ignore UTILITIES reports
+UTILITIES/reports/**/*.csv
+UTILITIES/reports/**/*.json
+UTILITIES/reports/**/*.log
+
+# Ignore compiled binaries in REFERENCE/source-code/
+REFERENCE/source-code/**/*.class
+REFERENCE/source-code/**/*.jar
+
+# Maximo EAR file (large)
+maximo-all.ear
+
+# Old root-level directories (replaced by organized structure)
+TMGMaximo/
+TMGMaximo_MAS/
+TMGDPA/
+trm/
+develop/
+docs/
+Knowledge-base/
+manage-sdk/
+migration-tracking/
+Convert_to_md/
+categorize_files.py
+fix_headers.py
+
