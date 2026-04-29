@@ -15,7 +15,7 @@
 ################################################################################
 #
 # DESCRIPTION:
-#   Initialize RELATEDRECORD object. Populates nonpersistent SC fields for
+#   Initialize RELATEDRECORD object. Populates nonpersistent TMG fields for
 #   display based on the type of related record (PM, MASTERPM, WORKORDER, etc.)
 #
 # BUSINESS REQUIREMENTS:
@@ -28,7 +28,7 @@
 #   Rule IDs: 0431611483079614090, 0431887135326337610
 #   TRM Event: OnInit
 #   appfamily: RELATEDRECORD
-#   Original JS: Populate SC fields based on relatedrecclass type
+#   Original JS: Populate TMG fields based on relatedrecclass type
 #
 ################################################################################
 
@@ -82,7 +82,7 @@ try:
             mbo.setValue("TMG_DESCRIPTION", pm.getString("DESCRIPTION"), MboConstants.NOACCESSCHECK)
             mbo.setValue("TMG_STATUS", pm.getString("STATUS"), MboConstants.NOACCESSCHECK)
             mbo.setValue("TMG_PMFREQ", pm.getString("FREQUENCY"), MboConstants.NOACCESSCHECK)
-            logger.debug(className + ": Populated SC fields from PM record")
+            logger.debug(className + ": Populated TMG fields from PM record")
     
     # Rule 3: Handle MASTERPM related records
     if relatedrecclass == "MASTERPM":
@@ -93,7 +93,7 @@ try:
             mpm = mpmSet.getMbo(0)
             mbo.setValue("TMG_DESCRIPTION", mpm.getString("DESCRIPTION"), MboConstants.NOACCESSCHECK)
             mbo.setValue("TMG_PMFREQ", mpm.getString("FREQUENCY"), MboConstants.NOACCESSCHECK)
-            logger.debug(className + ": Populated SC fields from MASTERPM record")
+            logger.debug(className + ": Populated TMG fields from MASTERPM record")
     
     # Restore parent readonly state if needed
     if parent and parent.getName() == "INCIDENT" and parent_readonly:
@@ -111,7 +111,7 @@ except Exception as e:
 # ==========================================================================================
 scriptConfig = {
     "autoscript": "RELATEDRECORD.OBJ.INIT",
-    "description": "Initialize RELATEDRECORD with SC fields from related objects",
+    "description": "Initialize RELATEDRECORD with TMG fields from related objects",
     "version": "1.0.0",
     "active": True,
     "logLevel": "DEBUG",
@@ -120,7 +120,7 @@ scriptConfig = {
             "launchPointName": "RELATEDRECORD_OBJ_INIT",
             "launchPointType": "OBJECT",
             "active": True,
-            "description": "Populate SC fields based on related record type",
+            "description": "Populate TMG fields based on related record type",
             "objectName": "RELATEDRECORD",
             "initializeValue": True
         }

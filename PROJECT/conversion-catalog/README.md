@@ -1,6 +1,6 @@
 # TMG Conversion Catalog
 
-Client-specific conversion data for the TMG (TMG) IBM Maximo Java-to-Automation-Script migration project.
+Client-specific conversion data for the TMG IBM Maximo Java-to-Automation-Script migration project.
 
 This folder is referenced by the portable workspace skills in `.github/skills/` and the legacy Claude skill files in `.claude/skills/`. Those skills define HOW to convert; this catalog defines WHAT to convert for TMG.
 

@@ -35,7 +35,7 @@ This folder contains all converted automation scripts from the `incident_rules.x
 | 3 | `incident.obj.validate.py` | INCIDENT | validateApplication (OnAppValidate) | ✅ 0543495266675263000 | Validate internal priority is set for ORG1 org Priority 4 Technical Evaluations | ✅ Converted |
 | 4 | `tmg_ffgroups.obj.init.py` | TMG_FFGROUPS | initializeValue (OnInit) | ✅ 04243447062974477648 | Set readonly flag based on parent INCIDENT status (readonly when parent is CLOSED) | ✅ Converted |
 | 5 | `tmg_ffgroups.obj.candelete.py` | TMG_FFGROUPS | beforeDelete (OnDelete) | ✅ 04243447062974777687 | Prevent deletion of FF Groups when parent INCIDENT is CLOSED (historical data protection) | ✅ Converted |
-| 6 | `relatedrecord.obj.init.py` | RELATEDRECORD | initializeValue (OnInit) | ✅ 0431611483079614090<br>✅ 0431887135326337610 | Populate nonpersistent SC fields from related PM, MASTERPM, FREQUENCY, and CMT workorder records | ✅ Converted |
+| 6 | `relatedrecord.obj.init.py` | RELATEDRECORD | initializeValue (OnInit) | ✅ 0431611483079614090<br>✅ 0431887135326337610 | Populate nonpersistent TMG fields from related PM, MASTERPM, FREQUENCY, and CMT workorder records | ✅ Converted |
 
 ### Attribute Launch Point Scripts
 
@@ -211,8 +211,8 @@ Before deploying these scripts to Maximo:
 - [ ] Verify error message displays parent ticket ID
 
 ### relatedrecord.obj.init.py
-- [ ] Test SC field population for PM related records
-- [ ] Test SC field population for MASTERPM related records
+- [ ] Test TMG field population for PM related records
+- [ ] Test TMG field population for MASTERPM related records
 - [ ] Test TMG_CMTNUM population for CMT workorder related records
 
 ### incident.reportedphone.action.py

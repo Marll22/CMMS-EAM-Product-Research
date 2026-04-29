@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-IBM Maximo Automation Script Conversion Platform for TMG (TMG). The goal is to generate, convert, and maintain **Jython automation scripts** deployed into IBM Maximo MAS 9. Scripts run as server-side Jython (Python 2.7 syntax on the Java JVM) inside Maximo's automation script engine.
+IBM Maximo Automation Script Conversion Platform for TMG. The goal is to generate, convert, and maintain **Jython automation scripts** deployed into IBM Maximo MAS 9. Scripts run as server-side Jython (Python 2.7 syntax on the Java JVM) inside Maximo's automation script engine.
 
 This is **not** a locally-runnable Python project. There are no test commands, build commands, or linters to run locally — scripts are deployed to a Maximo instance via REST API using the Postman collections in `UTILITIES/deployment/`.
 
@@ -83,7 +83,7 @@ Scripts execute inside Maximo's JVM. The following **implicit variables** are in
 
 | Script Type | Filename Pattern | Launch Point Name (DB) |
 |-------------|-----------------|----------------------|
-| Field validator | `[object].[field].[event].py` | `SC[OBJECT][FIELD]_[EVENT]` |
+| Field validator | `[object].[field].[event].py` | `TMG[OBJECT][FIELD]_[EVENT]` |
 | Object script | `[object].obj.[event].py` | `TMG_[OBJECT]_OBJ_[EVENT]` |
 | Cron task | `tmg_[name].cron.action.py` | `TMG_[NAME].CRON.ACTION` |
 | Workflow action | `[object].action.[actionname].py` | `[OBJECT].ACTION.[ACTIONNAME]` |

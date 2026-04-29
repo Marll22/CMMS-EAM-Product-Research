@@ -1,6 +1,6 @@
 # TMG Automation Script Standards
 
-> Standardization reference for all TMG (TMG) Maximo Automation Scripts
+> Standardization reference for all TMG Maximo Automation Scripts
 > Target Platform: MAS 9 | Date: 2026-02-24
 
 ---
@@ -20,7 +20,7 @@
 | Standard | Details | Example | Notes |
 |----------|---------|---------|-------|
 | Filename pattern | `[object].fld.[field].[event].py` OR `[object].[field].[event].py` | `company.disabled.validate.py` | Events: validate, action, init, listfilter |
-| Launch point name | `SC[OBJECT][FIELD]_[EVENT]` | `SCCOMPANYDISABLED_VALIDATE` | Uppercase with underscores |
+| Launch point name | `TMG[OBJECT][FIELD]_[EVENT]` | `SCCOMPANYDISABLED_VALIDATE` | Uppercase with underscores |
 | Script name (DB) | `TMG.[OBJECT][FIELD].[EVENT]` OR `[object].[field].[event]` | `company.disabled.validate` | Matches filename without `.py` |
 
 ### Object Script
