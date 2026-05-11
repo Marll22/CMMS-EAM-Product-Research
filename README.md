@@ -1,5 +1,9 @@
 # IBM Maximo Automation Script Platform — TMG
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Maximo](https://img.shields.io/badge/IBM_Maximo-MAS_9-blue)
+![Jython](https://img.shields.io/badge/Jython-2.7-green)
+
 Generic, public reference platform for IBM Maximo MAS 9 automation script development.
 Standards, templates, conversion guides, and 67+ ready-to-use sample scripts across every
 launch-point type and exit pattern.
@@ -707,9 +711,23 @@ is a good home for shared lookups).
 
 ---
 
-## License & Contributing
+## License
+
+Released under the [MIT License](LICENSE) — © 2026 TheMaximoGuys.
+
+Use it commercially, modify it, fork it, redistribute it. The only ask is that
+the copyright notice and license text travel with copies or substantial
+portions of the work. No warranty.
+
+## Contributing
 
 This is a public reference catalog. Adopt the patterns into your own Maximo work as-is
 or adapt the prefixes / object names to your environment. For your own deployment,
 fork this repo, swap `TMG_` for your organization's prefix, and treat the `templates/`
 and `automation-scripts/` directories as starter material.
+
+Issues and PRs welcome — especially:
+- Additional launch-point samples not yet in the catalog
+- Naming-convention edge cases the standards doc doesn't cover
+- Conversion notes from Java/TRM patterns to Jython
+- Corrections to anything that doesn't match real Maximo MAS 9 behaviour
