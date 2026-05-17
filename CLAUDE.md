@@ -8,49 +8,47 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 IBM Maximo Automation Script Conversion Platform for TMG. The goal is to generate, convert, and maintain **Jython automation scripts** deployed into IBM Maximo MAS 9. Scripts run as server-side Jython (Python 2.7 syntax on the Java JVM) inside Maximo's automation script engine.
 
-This is **not** a locally-runnable Python project. There are no test commands, build commands, or linters to run locally — scripts are deployed to a Maximo instance via REST API using the Postman collections in `UTILITIES/deployment/`.
+This is **not** a locally-runnable Python project. There are no test commands, build commands, or linters to run locally — scripts are deployed to a Maximo instance via the automation script REST API.
 
 ---
 
 ## Repository Structure
 
 ```
-java_upgrade/
+TMG_MAX_CODE/
+├── AGENTS.md                        # Workspace entry point for all coding agents
+├── CLAUDE.md                        # This file — Claude Code project guide
+├── README.md  LICENSE  .env.example  pyrightconfig.json
+├── .github/skills/                  # Portable agent skills (single source)
+│   ├── create-automation-script/SKILL.md
+│   ├── convert-java-to-script/SKILL.md
+│   └── convert-trm-to-script/SKILL.md
 ├── PROJECT/
-│   ├── automation-scripts/          # 460+ production Jython scripts
-│   │   ├── field_validators/        # Attribute launch points (195 scripts, 45 modules)
-│   │   ├── object_scripts/          # Object launch points (206 scripts, 124 objects)
-│   │   ├── cron_tasks/              # Cron task scripts (9 scripts)
-│   │   ├── trm_converted/           # TRM→Python conversions (49 scripts)
-│   │   └── workflow_actions/        # Workflow action scripts (2 scripts)
-│   ├── integration_scripts/         # 62 integration channel/enterprise service scripts
-│   │   ├── wave1_utilities/ … wave8_other/
-│   ├── conversion-catalog/          # TMG standards and conversion tracking
+│   ├── automation-scripts/          # 69 production Jython scripts
+│   │   ├── field_validators/        # Attribute launch points (15 scripts)
+│   │   ├── object_scripts/          # Object launch points (10 scripts)
+│   │   ├── cron_tasks/              # Cron task scripts (7 scripts)
+│   │   ├── escalation_actions/      # Escalation action scripts (2 scripts)
+│   │   ├── status_handlers/         # Status change handler scripts (2 scripts)
+│   │   ├── workflow_actions/        # Workflow action scripts (2 scripts)
+│   │   ├── integration_scripts/     # Integration channel/service scripts (30 scripts)
+│   │   └── _utils/                  # Shared utility module (1 script)
+│   ├── conversion-catalog/
 │   │   ├── TMG_AUTOSCRIPT_STANDARDS.md   # THE authoritative coding standard
-│   │   └── templates/
+│   │   └── templates/                    # 28 starter templates by script type
+│   │       ├── mxlogger/                 # 14 templates — MXLoggerFactory logging
+│   │       └── service/                  # 14 templates — service.log() logging
 │   └── docs/
-│       ├── patterns/               # SCRIPT_PATTERNS.md, NAMING_CONVENTIONS.md, etc.
-│       ├── conversions/            # JAVA_TO_PYTHON.md, TRM_TO_PYTHON.md
-│       └── guides/                 # ARCHITECTURE.md, GETTING_STARTED.md, AGENTS.md
-├── REFERENCE/
-│   ├── Knowledge-base/             # IBM reference docs
-│   ├── source-code/                # Original Java source classes
-│   └── Archive/                    # Legacy files
-├── TOOLS/
-│   ├── sdk/                        # IBM Maximo Manage SDK (JAR files, excluded from git)
-│   └── tracking/                   # Conversion tracking sheets
-├── UTILITIES/
-│   ├── deployment/                 # Postman JSON collections for deploying scripts to MAS 9
-│   │   └── *.json                  # One collection per domain (PURCHASE.json, WO.json, etc.)
-│   ├── scripts/                    # Utility scripts (categorize_files.py, fix_headers.py)
-│   └── doc-converter/              # Markdown conversion utilities
-└── .claude/skills/                 # Claude Skills for script generation
-    ├── create_automation_script.md
-    ├── convert_java_to_script.md
-    └── convert_trm_to_script.md
+│       ├── patterns/                # SCRIPT_PATTERNS, NAMING_CONVENTIONS, LAUNCH_POINTS, ERROR_HANDLING
+│       ├── conversions/             # JAVA_TO_PYTHON.md, TRM_TO_PYTHON.md
+│       ├── guides/                  # ARCHITECTURE.md, GETTING_STARTED.md, AGENTS.md
+│       ├── diagrams/                # PROJECT_DIAGRAMS.md
+│       └── prompts/                 # Conversion prompt templates (full + compact)
+└── REFERENCE/
+    └── Knowledge-base/              # IBM Maximo reference documentation
 ```
 
-Field validators and object scripts are organized into **modules** (subdirectories per object or domain group), not flat files. Utility modules like `po_utils.py` live co-located with their module's scripts.
+Field validators and object scripts are organized into **modules** (subdirectories per object or domain group), not flat files. Shared utility code lives in `automation-scripts/_utils/` (e.g. `tmg_utils.py`).
 
 ---
 
@@ -189,7 +187,7 @@ These are enforced by `TMG_AUTOSCRIPT_STANDARDS.md`. Violations cause runtime fa
 
 ## Deployment
 
-Scripts are deployed to Maximo MAS 9 via REST API. The Postman collections in `UTILITIES/deployment/` represent the full current script inventory, grouped by business domain. Each JSON file (e.g., `PURCHASE.json`, `WO.json`) contains the API calls to create/update scripts in Maximo.
+Scripts are deployed to IBM Maximo MAS 9 via the automation script REST API. The target instance URL and deployment credentials are supplied through a local `.env` file — see `.env.example` for the required variables.
 
 Authentication uses an API key (`{{apikey}}` variable). The base URL is `{{baseUrl}}/maximo`.
 
@@ -205,7 +203,7 @@ Three skills automate script generation and conversion. Invoke them with the Ski
 | Convert Java class to Jython | `convert-java-to-script` |
 | Convert TRM business rule to Jython | `convert-trm-to-script` |
 
-Skill files are in `.claude/skills/`. Read the relevant skill file before generating any script to ensure correct patterns.
+Skill definitions live in `.github/skills/<skill-name>/SKILL.md` — the single, portable source used by all coding agents (Claude, Codex, Copilot, Gemini). Read the relevant `SKILL.md` before generating any script to ensure correct patterns.
 
 ---
 
@@ -222,3 +220,6 @@ Skill files are in `.claude/skills/`. Read the relevant skill file before genera
 | TRM → Jython conversion guide | `PROJECT/docs/conversions/TRM_TO_PYTHON.md` |
 | Existing field validators | `PROJECT/automation-scripts/field_validators/` |
 | Existing object scripts | `PROJECT/automation-scripts/object_scripts/` |
+| Starter templates by script type | `PROJECT/conversion-catalog/templates/` |
+| Conversion prompt templates | `PROJECT/docs/prompts/` |
+| IBM Maximo reference docs | `REFERENCE/Knowledge-base/` |

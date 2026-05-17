@@ -16,7 +16,7 @@ Before writing or editing any automation script, read these files in this order:
 1. `PROJECT/conversion-catalog/TMG_AUTOSCRIPT_STANDARDS.md`
 2. `CLAUDE.md`
 3. The relevant portable skill in `.github/skills/`
-4. Existing production examples under `PROJECT/automation-scripts/` or `PROJECT/integration_scripts/`
+4. Existing production examples under `PROJECT/automation-scripts/` (which includes `integration_scripts/`)
 
 If your agent does not natively support skills, manually read the relevant `SKILL.md` file before generating code.
 
@@ -28,13 +28,13 @@ Portable skill definitions live here:
 - `.github/skills/convert-java-to-script/SKILL.md`
 - `.github/skills/convert-trm-to-script/SKILL.md`
 
-The original Claude-oriented source material remains in `.claude/skills/`, but new agent work should prefer the portable `.github/skills/` versions.
+These `.github/skills/` definitions are the single source of truth for skills — used by every coding agent (Claude, Codex, Copilot, Gemini).
 
 ## Project Facts
 
 - Runtime language is Jython compatible with Python 2.7 on the Maximo JVM.
 - This is not a normal local Python application. Scripts are deployed to Maximo via REST and Postman collections.
-- Production code is primarily under `PROJECT/automation-scripts/` and `PROJECT/integration_scripts/`.
+- Production code is under `PROJECT/automation-scripts/`, which includes `integration_scripts/` for integration channel and enterprise service scripts.
 - Existing script patterns are more authoritative than generic Python conventions.
 
 ## Non-Negotiable Constraints
@@ -86,8 +86,11 @@ Use the matching skill for the task:
 - `PROJECT/docs/patterns/ERROR_HANDLING.md`: exception and validation patterns
 - `PROJECT/docs/conversions/JAVA_TO_PYTHON.md`: Java conversion guidance
 - `PROJECT/docs/conversions/TRM_TO_PYTHON.md`: TRM conversion guidance
-- `PROJECT/automation-scripts/`: production examples for field, object, cron, workflow, and converted scripts
-- `PROJECT/integration_scripts/`: production integration examples
+- `PROJECT/automation-scripts/`: production examples for field, object, cron, escalation, status-handler, and workflow scripts
+- `PROJECT/automation-scripts/integration_scripts/`: production integration channel and enterprise service examples
+- `PROJECT/conversion-catalog/templates/`: 28 starter templates by script type (mxlogger and service logging variants)
+- `PROJECT/docs/prompts/`: conversion prompt templates for Java, TRM, field-validation, cron, and object scripts
+- `REFERENCE/Knowledge-base/`: IBM Maximo reference documentation
 
 ## Agent Working Style
 
