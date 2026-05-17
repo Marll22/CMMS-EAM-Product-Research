@@ -28,13 +28,14 @@ launch-point type and exit pattern.
 6. [Coding Standards (must-follow)](#coding-standards-must-follow)
 7. [Naming Conventions](#naming-conventions)
 8. [Script Anatomy](#script-anatomy)
-9. [Sample Catalog (67 scripts)](#sample-catalog-67-scripts)
-10. [Integration Scripts — Naming Convention](#integration-scripts--naming-convention)
-11. [Java → Jython Conversion](#java--jython-conversion)
-12. [TRM → Jython Conversion](#trm--jython-conversion)
-13. [Deployment](#deployment)
-14. [Common Imports](#common-imports)
-15. [FAQ](#faq)
+9. [Integration Scripts — Naming Convention](#integration-scripts--naming-convention)
+10. [Java → Jython Conversion](#java--jython-conversion)
+11. [TRM → Jython Conversion](#trm--jython-conversion)
+12. [Deployment](#deployment)
+13. [Common Imports](#common-imports)
+14. [FAQ](#faq)
+15. [License](#license)
+16. [Contributing](#contributing)
 
 ---
 
@@ -100,7 +101,7 @@ launch-point type and exit pattern.
 
 ### 1. Pick a sample that matches your task
 Open `PROJECT/automation-scripts/<category>/` and find the closest existing pattern.
-Categories are organized by launch-point type — see the [Sample Catalog](#sample-catalog-67-scripts).
+Categories are organized by launch-point type (`field_validators/`, `object_scripts/`, `cron_tasks/`, `escalation_actions/`, `workflow_actions/`, `status_handlers/`, `integration_scripts/`).
 
 ### 2. Copy → rename → modify
 - Copy the file into your working area.
@@ -373,79 +374,6 @@ scriptConfig = {
 
 ---
 
-## Sample Catalog (67 scripts)
-
-### `_utils/` — shared library (1)
-- **tmg_utils.py** — `close_safely`, `get_string_safe`, `get_int_safe`, `get_double_safe`, `get_bool_safe`, `fetch_first`, `count_where`, `is_blank`, `matches_pattern`, logging helpers.
-
-### `field_validators/` — ATTRIBUTE launch points (15)
-| Script | Event | Pattern |
-|---|---|---|
-| `poline.unitcost.validate.py` | validate | Numeric range guard |
-| `workorder.description.action.py` | action | Trim + capitalize |
-| `workorder.targstartdate.init.py` | initvalue | Default by WOPRIORITY (4h–14d) |
-| `workorder.assetnum.action.py` | action | Cascade LOCATION/FAILURECODE/GLACCOUNT from ASSET |
-| `asset.tmg_serialnum.init.py` | init | `setFieldFlag` by ROTATING |
-| `asset.parent.validate.py` | validate | Cycle detection in self-referencing hierarchy |
-| `asset.location.action.py` | action | Write ASSETTRANS history on move |
-| `companies.tmg_taxid.validate.py` | validate | Java regex pattern check |
-| `inventory.curbal.validate.py` | validate | Reject negative |
-| `inventory.avgcost.validate.py` | validate | Reject >50% deviation (decimal-point catch) |
-| `invuse.quantity.validate.py` | validate | Block issue dropping CURBAL below safety |
-| `item.itemnum.listfilter.py` | listfilter | SqlFormat-bound dynamic list |
-| `locations.parent.action.py` | action | Cascade defaults from parent |
-| `locations.parent.validate.py` | validate | Cycle + same-site rule |
-| `person.tmg_email.validate.py` | validate | Email regex; `service.log` style |
-
-### `object_scripts/` — OBJECT launch points (10)
-| Script | Event | Pattern |
-|---|---|---|
-| `workorder.obj.init.py` | init | UI-flag branching by WORKTYPE |
-| `workorder.obj.add.py` | add | Default REPORTEDBY / WOPRIORITY / WORKTYPE |
-| `workorder.obj.save.before.py` | save (before) | Multi-rule validation hub |
-| `workorder.obj.save.after.py` | save (after) | Audit row to TMG_WO_AUDIT |
-| `workorder.obj.complete.precondition.py` | validate | Block COMP if open SAFETY/ISSUE worklog |
-| `asset.obj.add.py` | add | Default `TMG_` custom fields |
-| `po.obj.save.before.py` | save (before) | Cross-MBO threshold check (TMG_COMPANYLIMITS) |
-| `inventory.obj.save.before.py` | save (before) | Threshold consistency (REORDERPOINT≤MAXLEVEL, …) |
-| `inventory.obj.save.after.py` | save (after) | Trigger reorder flag |
-| `sr.obj.init.py` | init | `setFieldFlag` by employee/external; `service.log` |
-
-### `cron_tasks/` — CRONTASK (7)
-| Script | Pattern |
-|---|---|
-| `tmg_dailywoexpiry.cron.action.py` | Notify on WOs expiring within N days |
-| `tmg_inventoryreorder.cron.action.py` | Process reorder flags → create PRs |
-| `tmg_archiveoldrecords.cron.action.py` | Retention + batched commits |
-| `tmg_emailnotifications.cron.action.py` | Group by user + send digests |
-| `tmg_autoclose_oldcomp.cron.action.py` | Auto-CLOSE WOs in COMP > 30d |
-| `tmg_warrantyexpiry.cron.action.py` | Flag assets near warranty expiry, dedupe |
-| `tmg_abcclassify.cron.action.py` | A/B/C inventory classification by 12-mo usage |
-
-### `escalation_actions/` — ACTION via Escalation (2)
-| Script | Pattern |
-|---|---|
-| `workorder.action.escalateaging.py` | Bump WOPRIORITY on aging WO |
-| `pr.action.notifybuyer.py` | Notify buyer on aging PR |
-
-### `workflow_actions/` — ACTION via Workflow node (2)
-| Script | Pattern |
-|---|---|
-| `workorder.action.notifyapprover.py` | Workflow approver notification |
-| `po.action.autoapprove.py` | Conditional auto-approve via `changeStatus` |
-
-### `status_handlers/` — OBJECT validate-event for status (2)
-| Script | Pattern |
-|---|---|
-| `workorder.status.handler.py` | Allowed-transition map |
-| `po.status.handler.py` | Transition map + POLINE precondition |
-
-### `integration_scripts/` — all integration exits (30, flat folder)
-
-See the next section for the naming convention and full catalog.
-
----
-
 ## Integration Scripts — Naming Convention
 
 All integration scripts live in `PROJECT/automation-scripts/integration_scripts/` as
@@ -470,50 +398,6 @@ a single flat folder. The filename prefix differentiates direction and binding:
 | `processin` | `sync.` / `os.` | Main inbound processing exit |
 | `userexitin` | `sync.` | Pre-mapping inbound payload normalization |
 | `userexit` | `os.` | Bidirectional OS user exit (script branches via `irData.isProcessInBound()`) |
-
-### Catalog (30 scripts)
-
-#### Publish Channel — outbound (12)
-| File | Exit | Pattern |
-|---|---|---|
-| `publish.workorder.processout.py` | PROCESSOUT | Filter by status, mask LEAD, `irData.setStop` |
-| `publish.workorder.eventfilter.py` | EVENTFILTER | Suppress no-op / WAPPR publishes |
-| `publish.workorder.userexitout.py` | USEREXITOUT | Add computed labor totals + child-task flag |
-| `publish.workorder.setuservalue.py` | SETUSERVALUE | ISO dates, code translation, redaction (per-attr) |
-| `publish.asset.processout.py` | PROCESSOUT | Skip decommissioned + enrich with location GL |
-| `publish.asset.eventfilter.py` | EVENTFILTER | Allowlist-driven event filter |
-| `publish.po.processout.py` | PROCESSOUT | Status gate + skip internal vendors + redact terms |
-| `publish.po.eventfilter.py` | EVENTFILTER | Only on lifecycle status transitions |
-| `publish.invoice.processout.py` | PROCESSOUT | Status gate + redact banking fields |
-| `publish.item.processout.py` | PROCESSOUT | Skip obsolete/internal-only; uppercase + display name |
-| `publish.inventory.processout.py` | PROCESSOUT | Skip empties; round EA units; stockout flag |
-| `publish.person.processout.py` | PROCESSOUT | Privacy redaction (SSN/DOB/home phone); lowercase email |
-
-#### Enterprise Service — inbound (12)
-| File | Exit | Pattern |
-|---|---|---|
-| `sync.workorder.processin.py` | PROCESSIN | Default REPORTDATE; status allowlist; SITEID auto-resolve |
-| `sync.workorder.userexitin.py` | USEREXITIN | External worktype-code → Maximo code translation |
-| `sync.workorder.userexitout.py` | USEREXITOUT | Post-save audit row |
-| `sync.asset.processin.py` | PROCESSIN | Serial uniqueness + LOCATION existence |
-| `sync.po.processin.py` | PROCESSIN | Vendor disabled rejection + auto-BUYER + ORDERDATE |
-| `sync.invoice.processin.py` | PROCESSIN | Vendor existence; compute pretax from INVOICELINE |
-| `sync.person.processin.py` | PROCESSIN | Block DELETE with open WOs; lowercase email |
-| `sync.item.processin.py` | PROCESSIN | Keyword-based COMMODITY auto-classification |
-| `sync.inventory.processin.py` | PROCESSIN | Physical-count variance → INVADJUSTMENT |
-| `sync.labor.processin.py` | PROCESSIN | HR-status sync; refresh CRAFT/SKILLLEVEL |
-| `sync.meter.processin.py` | PROCESSIN | Out-of-tolerance flag vs prior reading |
-| `sync.sr.processin.py` | PROCESSIN | Keyword-based class + INTERNALPRIORITY |
-
-#### Object Structure — REST/MIF (6)
-| File | Exit | Pattern |
-|---|---|---|
-| `os.mxapiwo.processin.py` | PROCESSIN | Auth: external IP can't fast-track; stamp TMG_API_CREATED |
-| `os.mxapiwo.processout.py` | PROCESSOUT | Add derived TMG_AGE_DAYS to REST response |
-| `os.mxapiasset.processin.py` | PROCESSIN | Site-access authorization via TMG_SITE_ACCESS |
-| `os.mxapiitem.processin.py` | PROCESSIN | Normalize ITEMNUM; reject duplicate UPC |
-| `os.mxapiperson.userexit.py` | USEREXIT | Bidirectional: lowercase email IN, redact SSN OUT |
-| `os.mxapipo.processout.py` | PROCESSOUT | Redact financials; add TMG_LINE_COUNT child-aggregate |
 
 ---
 
@@ -713,20 +597,59 @@ is a good home for shared lookups).
 
 ## License
 
-Released under the [MIT License](LICENSE) — © 2026 TheMaximoGuys.
+The TMG-authored work in this repository — the automation scripts, templates,
+conversion guides, coding standards, and documentation — is released under the
+**[MIT License](LICENSE)** © 2026 TheMaximoGuys.
 
 Use it commercially, modify it, fork it, redistribute it. The only ask is that
 the copyright notice and license text travel with copies or substantial
 portions of the work. No warranty.
 
+### Third-party material
+
+- **`REFERENCE/Knowledge-base/`** holds reference material derived from IBM's
+  official Maximo Automation Script documentation. That content is **subject to
+  IBM's terms and conditions**, *not* the MIT License — see
+  [`REFERENCE/Knowledge-base/LICENSE.md`](REFERENCE/Knowledge-base/LICENSE.md)
+  for sourcing and attribution.
+- **IBM Maximo runtime APIs** (`psdi.*`, `jakarta.*`, and the implicit
+  variables `mbo`, `mboset`, `service`, …) are referenced **by name only** — no
+  IBM code is bundled in this repository. They resolve solely inside the IBM
+  Maximo MAS 9 JVM at runtime.
+
+### Trademarks
+
+IBM®, Maximo®, and IBM Maximo Application Suite are trademarks of International
+Business Machines Corporation. This is an independent reference project — it is
+not affiliated with, endorsed by, or sponsored by IBM.
+
 ## Contributing
 
-This is a public reference catalog. Adopt the patterns into your own Maximo work as-is
-or adapt the prefixes / object names to your environment. For your own deployment,
-fork this repo, swap `TMG_` for your organization's prefix, and treat the `templates/`
+This is a public reference catalog. Adopt the patterns into your own Maximo
+work as-is, or adapt the prefixes / object names to your environment — fork the
+repo, swap `TMG_` for your organization's prefix, and treat the `templates/`
 and `automation-scripts/` directories as starter material.
 
-Issues and PRs welcome — especially:
+### Ground rules
+
+- Every script must follow
+  [`PROJECT/conversion-catalog/TMG_AUTOSCRIPT_STANDARDS.md`](PROJECT/conversion-catalog/TMG_AUTOSCRIPT_STANDARDS.md)
+  — the authoritative coding and naming standard.
+- Write **Jython 2.7** only: no f-strings, no `print()` function, no
+  async / threading / subprocess.
+- Keep the standard header block and the `scriptConfig` block on every script.
+- Never commit secrets — deployment credentials belong in a local `.env`
+  (already git-ignored; see `.env.example`).
+
+### How to contribute
+
+1. Fork the repo and create a feature branch.
+2. Add or edit scripts following the standards above, mirroring an existing
+   sample in the matching `automation-scripts/` subfolder.
+3. Open a pull request describing the launch-point type, object, and event
+   the change covers.
+
+Issues and PRs are especially welcome for:
 - Additional launch-point samples not yet in the catalog
 - Naming-convention edge cases the standards doc doesn't cover
 - Conversion notes from Java/TRM patterns to Jython
