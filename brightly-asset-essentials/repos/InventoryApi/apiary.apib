@@ -1,0 +1,501 @@
+FORMAT: 1A
+HOST: https://v1-inventory.api.dudesolutions.io
+
+USECOMMONSDKLIBRARY: TRUE
+GENERATEASYNCCODE: TRUE
+GENERATEINTERFACES: TRUE
+USEMETHODPREFIX: TRUE
+USEMODELPOSTFIX: FALSE
+USECONTROLLERPOSTFIX: FALSE
+USEENUMPOSTFIX: FALSE
+USECONSTRUCTORSFORCONFIG: TRUE
+CSHARPDEFAULTNAMESPACE: DSI.SDK.Inventory
+JAVADEFAULTNAMESPACE: io.dudesolutions.inventory
+BRANDLABEL: Dude Solutions, Inc.
+USERAGENT: Dude SDK
+NULLIFY404: TRUE
+VALIDATEREQUIREDPARAMETERS: FALSE
+COLLECTPARAMETERS: TRUE
+ARRAYSERIALIZATION: Plain
+
+# Dude Inventory Api
+
+## Reference
+Good reference document: https://raw.githubusercontent.com/apiaryio/api-blueprint/master/examples/Polls%20API.md
+
+## Authentication
+Inventory Api uses OAuth v2 Authorization. First you create a new (or acquire existing) OAuth v2 token using [DudeAuth](https://www.dudeauth.com/).
+
+## Media Types
+Where applicable this API uses the *JSON* media-type to represent resources.
+
+Requests and responses with a message-body use plain JSON to set or update resources.
+
+## Error States
+The common [HTTP Response Status Codes](https://github.com/for-GET/know-your-http-well/blob/master/status-codes.md) are used throughout this API.
+
+In addition to standard response codes the response object returned from the server during an exception event may contain additional information in the following JSON format:
+
+        {
+            "message": "SOME MESSAGE",
+            "dudeReferenceId": "3523845A-4729-4CCB-9E16-01DEADF6C2DF",
+            "stackTrace": "Null, Typically"
+        }
+
+# Group System Information
+
+## System Information [/]
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (System Information)
+
+# Group Heartbeat
+
+## Heartbeat [/heartbeat]
+The heartbeat is exposed and provided to check for availability of the service.
+Any response that does not provide a ```200 OK``` response code should be treated as an error.
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Headers
+
+            X-Dude-Api-Limit: Unlimited or Number
+            X-Dude-Api-Remaining: Unlimited or Number
+            X-Dude-Api-Server: Api Server ID
+
+    + Attributes (Heartbeat)
+
+
+# Group Inventory Item
+
+## Inventory Item Collection [/accounts/{accountId}/inventoryitems{?q,isActive,manufacturerIds,manufacturerPartNumbers,supplierIds,supplierPartNumbers,businessAssetIds,includeDescendants,hasQuantityOnHand,page,pagesize,orderby,includeAudit}]
+This endpoint allows for the retrieval of a list of inventory items as well as the creation of new ones
+
++ Parameters
+    + accountId: 2 (required, number) - {INT} ID of the account in the form of an integer
+    + q: `P/N 234234A` (string, optional) - Custom query object. Searches name and description fields.
+    + isActive: true (boolean, optional) - Filter inventory items by active or inactive status.
+    + manufacturerIds: 1 (number, optional) - {ARRAY} {INT} Filter inventory items using the ID of the manufacturer as an integer.
+    + manufacturerPartNumbers: `RES-100-0003` (array[string], optional) - Filter inventory items using the part number of the item, specific to manufacturer. Partial matches are allowed.
+    + supplierIds: 1 (number, optional) - {ARRAY} {INT} Filter inventory items using the ID of the supplier as an integer.
+    + supplierPartNumbers: `ABC-100-0003` (array[string], optional) - Filter inventory items using the part number of the item, specific to supplier. Partial matches are allowed.
+    + businessAssetIds: 1 (number, optional) - {ARRAY} {LONG} Filter inventory items using the ID of the business asset id of the storage location. Send business asset id null to return unassigned inventory items.
+    + includeDescendants: false (boolean, optional) - Flag to include inventory items assigned to the descendants of the specified business asset ids of the storage locations.
+    + hasQuantityOnHand: false (boolean, optional) - Flag to only include inventory items with quantity on hand
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id desc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: false (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Base Collection Response)
+        + `data` (array[Inventory Item Associations], required)
+
+### POST
+
++ Request
+    + Attributes (Inventory Item Data)
+
++ Response 201 (application/json; charset=utf-8)
+    + Attributes (Inventory Item Update)
+
+## Inventory Item Detail [/accounts/{accountId}/inventoryitems/{id}{?includeAudit}]
+This endpoint allows for the select, update, and delete of specific inventory items
+
++ Parameters
+    + accountId: 2 (number, required) - {INT} ID of the account in the form of an integer
+    + id: 1 (number, required) - {INT} The ID of the Inventory Item
+    + includeAudit: false (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Inventory Item Associations)
+
+
+### PUT
+
++ Request
+    + Attributes (Inventory Item Update)
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Inventory Item Update)
+
+### DELETE
+
++ Response 204
+
+# Group Manufacturer
+
+## Manufacturer Collection [/accounts/{accountId}/inventoryitems/{inventoryItemId}/manufacturers{?page,pagesize,orderby}]
+This endpoint allows for the retrieval of a list of manufacturers associated with a specific inventory item
+
++ Parameters
+    + accountId: 2 (required, number) - {INT} ID of the account in the form of an integer
+    + inventoryItemId: 1 (number, required) - {INT} The ID of the Inventory Item
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id desc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Base Collection Response)
+        + `data` (array[Manufacturer], required)
+
+### POST
+
++ Request
+    + Attributes (Manufacturer)
+
++ Response 201 (application/json; charset=utf-8)
+    + Attributes (Manufacturer)
+
+## Manufacturer Detail [/accounts/{accountId}/inventoryitems/{inventoryItemId}/manufacturers/{manufacturerId}]
+This endpoint allows for the select, update, and delete of the association of a manufacturer to an inventory item.
+
++ Parameters
+    + accountId: 2 (number, required) - {INT} ID of the account in the form of an integer
+    + inventoryItemId: 1 (number, required) - {INT} The ID of the Inventory Item
+    + manufacturerId: 1234 (number, required) - {INT} The ID of the manufacturer in the Dude Unified database
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Manufacturer)
+
+### PUT
+
++ Request
+    + Attributes (Manufacturer)
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Manufacturer)
+
+### DELETE
+Delete only removes the association between the inventory item and the manufacturer, as well as any part numbers. It does not delete the manufacturer.
+
++ Response 204
+
+# Group Supplier
+
+## Supplier Collection [/accounts/{accountId}/inventoryitems/{inventoryItemId}/suppliers{?page,pagesize,orderby}]
+This endpoint allows for the retrieval of a list of suppliers associated with a specific inventory item
+
++ Parameters
+    + accountId: 2 (required, number) - {INT} ID of the account in the form of an integer
+    + inventoryItemId: 1 (number, required) - {INT} The ID of the Inventory Item
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id desc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Base Collection Response)
+        + `data` (array[Supplier], required)
+
+### POST
+
++ Request
+    + Attributes (Supplier)
+
++ Response 201 (application/json; charset=utf-8)
+    + Attributes (Supplier)
+
+## Supplier Detail [/accounts/{accountId}/inventoryitems/{inventoryItemId}/suppliers/{supplierId}]
+This endpoint allows for the select, update, and delete of the association of a supplier to an inventory item.
+
++ Parameters
+    + accountId: 2 (number, required) - {INT} ID of the account in the form of an integer
+    + inventoryItemId: 1 (number, required) - {INT} The ID of the Inventory Item
+    + supplierId: 1234 (number, required) - {INT} The ID of the supplier in the Dude Unified database
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Supplier)
+
+### PUT
+
++ Request
+    + Attributes (Supplier)
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Supplier)
+
+### DELETE
+Delete only removes the association between the inventory item and the supplier, as well as any part numbers. It does not delete the supplier.
+
++ Response 204
+
+# Group Storage Areas
+
+## Storage Area Collection [/accounts/{accountId}/inventoryitems/{inventoryItemId}/storageAreas{?page,pagesize,orderby}]
+This endpoint allows for the retrieval of a list of storage areas associated with a specific inventory item
+
++ Parameters
+    + accountId: 2 (required, number) - {INT} ID of the account in the form of an integer
+    + inventoryItemId: 1 (number, required) - {INT} The ID of the Inventory Item
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id desc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Base Collection Response)
+        + `data` (array[Storage Area], required)
+
+### POST
+
++ Request
+    + Attributes (Storage Area)
+
++ Response 201 (application/json; charset=utf-8)
+    + Attributes (Storage Area)
+
+## Storage Area Detail [/accounts/{accountId}/inventoryitems/{inventoryItemId}/storageAreas/{businessAssetId}]
+This endpoint allows for the select, update, and delete of the association of a storage area to an inventory item.
+
++ Parameters
+    + accountId: 2 (number, required) - {INT} ID of the account in the form of an integer
+    + inventoryItemId: 1 (number, required) - {INT} The ID of the Inventory Item
+    + businessAssetId: 1234 (number, required) - {LONG} The ID of the business asset in the Dude Unified database that is the storage area
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Storage Area)
+
+### PUT
+
++ Request
+    + Attributes (Storage Area)
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Storage Area)
+
+### DELETE
+Delete only removes the association between the inventory item and the storage area. It does not delete the business asset.
+
++ Response 204
+
+# Group Inventory Transaction Reasons
+
+## Inventory Transaction Reason Collection [/accounts/{accountId}/inventoryTransactionReasons{?page,pagesize,orderby}]
+This endpoint allows for the retrieval of a list of inventory transaction reasons.
+
++ Parameters
+    + accountId: 2 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id desc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Base Collection Response)
+        + `data` (array[Inventory Transaction Reason], required)
+
+# Group Inventory Transactions
+
+## Inventory Transaction Collection [/accounts/{accountId}/inventoryTransactions{?q,inventoryItemId,businessAssetIds,includeDescendants,page,pagesize,orderby,includeAudit,reasonIds,dateFrom,dateTo,userIds,workOrderDisplayIds}]
+This endpoint allows for the retrieval of a list of inventory transactions and the creation of new inventory transaction.
+
++ Parameters
+    + accountId: 2 (required, number) - {INT} ID of the account in the form of an integer
+    + q: `P/N 234234A` (string, optional) - Custom query object. Searches inventory name, description, and notes fields.
+    + inventoryItemId: 1 (number, optional) - {INT} The ID of the Inventory Item
+    + businessAssetIds: 1234 (number, optional) - {ARRAY} {LONG} The IDs of the business assets in the Dude Unified database that are the storage areas affected by the transaction.
+    + includeDescendants: false (boolean, optional) - Flag to include inventory transactions assigned to the descendants of the specified business asset ids of the storage locations.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id desc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api.
+    + reasonIds: 1234 (number, optional) - {ARRAY} {INT} The IDs that represent the transaction reasons on which to filter.
+    + dateFrom: `2017-02-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the transaction was created.
+    + dateTo: `2017-02-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the transaction was created.
+    + userIds: 1234 (number, optional) - {ARRAY} {INT} The User IDs in the Dude Security database that represent the userIds that performed the transaction
+    + workOrderDisplayIds: `1234` (array[string], optional) - The work order display ids in the Dude Unified database that represent the work order display ids associated with the transactions in the filtered collection.
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Base Collection Response)
+        + `data` (array[Inventory Transaction Response], required)
+
+### POST
+
++ Request
+    + Attributes (Inventory Transaction)
+
++ Response 201 (application/json; charset=utf-8)
+    + Attributes (Inventory Transaction Response)
+
+## Inventory Transaction Detail [/accounts/{accountId}/inventoryTransactions/{inventoryTransactionId}{?includeAudit}]
+This endpoint allows for the selection of an inventory transaction.
+
++ Parameters
+    + accountId: 2 (number, required) - {INT} ID of the account in the form of an integer
+    + inventoryTransactionId: 1234 (number, required) - {INT} The ID of the inventory transaction
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json; charset=utf-8)
+    + Attributes (Inventory Transaction Response)
+
+
+# Data Structures
+
+## System Information (object)
+Represents the Inventory Api application name, version, etc. Returned in the heartbeat
+
+###Properties
++ `application`: `Dude Inventory Api` (string, required) - The name of the application.
++ `version` : `1.0.0.0` (string, required) - The assembly version.
++ `apiVersion` : `1.0.0.0` (string, required) - The API version.
++ `vitals` (Heartbeat, required) - The state of the system dependencies.
++ `links` (array[System Links], required) - The API routes.
+
+
+## System Links (object)
+Array of links returned in the System Information
+
+###Properties
++ `endpoint` : `Inventory` (string, required) - The name of the endpoint.
++ `action` : `Get` (string, required) - The REST action.
++ `route` : `/accounts/{accountId}/inventoryitems` (string, required) - The route to the endpoint.
+
+
+## Heartbeat (object)
+Represents the data returned by the heartbeat request
+
+###Properties
++ `cachevitalcheck`: true (boolean, required) - Vital check to ensure cache is available and online
++ `inventorydbvitalcheck`: true (boolean, required) - Vital check to ensure database is online.
+
+
+## Base Collection Response (object)
+Represents the standard page, pagesize, etc. of the request when working against the collection
+
+###Properties
++ `page`: 1 (number, required) - {INT} The current page provided in the response data.
++ `pageSize`: 1000 (number, required) - {INT} The page size returned in the response data.
++ `dataSize` (number, required) - {INT} The total records returned in the response.
++ `total` (number, required) - {INT} The total number of records available in the collection.
+
+
+## Base User Object (object)
++ `id`: 1 (number, required) - {INT} The ID of the user.
++ `firstName`: John (string, required) - The first name of the user.
++ `lastName`: Smith (string, required) - The last name of the user.
++ `email`: john.smith@dudesolutions.io (string, required) - The email address of the user.
+
+## Base Client Object (object)
++ `id`: 1 (number, required) - {INT} The ID of the API client.
+
+## Inventory Item Data (object)
+Represents the inventory item data with all fields except the id which will be returned in the saved object
+
+###Properties
++ `name`: `P/N 234234A` (string, required) - The unique name of the item as defined by customer
++ `description`: `Rectifier Avalanche Diode` (string, optional) - Description of the item
++ `isActive`: true (boolean, required) - Indicates if the inventory item is active
++ `unitOfIssue`: foot (string, required) - The unit key of the unit of measure
+
+
+## Inventory Item Update (Inventory Item Data)
+Represents the inventory item with all fields including the system generated id
+
+###Properties
++ `id`: 1234567890 (number, required) - {INT} The ID for the object
+
+
+## Inventory Item Associations (Inventory Item Update)
+Represents the inventory item with all fields including the count of the associated manufacturers and suppliers.
+
+### Properties
++ `manufacturerCount`: 1 (number, required) - {INT} The number of manufacturers associated with the inventory item.
++ `supplierCount`: 1 (number, required) - {INT} The number of suppliers associated with the inventory item.
++ `storageAreaCount`: 1 (number, required) - {INT} The number of storage areas associated with the inventory item.
++ `availableQuantity`: 1 (number, required) - {INT} The amount of total of the inventory storage areas for the inventory item
++ `unitOfIssue`: foot (string, required) - The unit key of the unit of measure
+
+
+## Manufacturer (object)
+Represents a manufacturer associated with an inventory item.
+
+###Properties
++ `manufacturerId`: 1 (number, required) - {INT} The ID of the manufacturer.
++ `partNumbers` (array, optional) - An array of the part numbers for this manufacturer associated with the specific inventory item.
+  + `23423AB` (string)
+
+
+## Supplier (object)
+Represents a supplier associated with an inventory item.
+
+###Properties
++ `supplierId`: 1 (number, required) - {INT} The ID of the supplier.
++ `partNumbers` (array, optional) - An array of the part numbers for this supplier associated with the specific inventory item.
+  + `23423AB` (string)
+
+
+## Storage Area (object)
+Represents a storage area associated with an inventory item.
+
+###Properties
++ `businessAssetId`: 1 (number, required) - {LONG} The ID of the business asset that represents the storage area.
++ `availableQuantity`: 1 (number, optional) - {INT} The amount of inventory available at this storage area
+
+
+## Inventory Transaction Type (object)
+Represents a type of inventory transaction - Adjustment, Movement, Receipt, and Issue.
+
+### Properties
++ `id`: 1234567890 (number, optional) - {INT} The ID for the inventory transaction type object.
++ `name`: `Adjustment` (string, optional) - The unique name of the inventory transaction type.
+
+## Inventory Transaction Reason (object)
+
+### Properties
++ `id`: 1234567890 (number, required) - {INT} The ID for the inventory transaction reason object.
++ `name`: `Adjustment` (string, optional) - The unique name of the inventory transaction reason.
++ `inventoryTransactionType` (Inventory Transaction Type, optional) - The type of transaction reason.
++ `isDudeReason`: true (boolean, optional) - Whether or not the transaction reason is a dude reason.
+
+## Inventory Transaction (object)
+
+### Properties
++ `inventoryItem` (Inventory Item Update, required) - The inventory item associated with this transaction.
++ `inventoryTransactionReason` (Inventory Transaction Reason, required) - The reason for this transaction.
++ `transactionDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format the transaction was performed.
++ `transactionUserId`: 123 (number, optional) - {INT} Id of the user who performed the transaction.
++ `notes`: `Some bolts were missing from the box.` (string, optional) - Notes about the transaction.
++ `workOrderDisplayId`: `1234` (string, optional) - Work order display id associated with the transaction.
++ `inventoryTransactionDetails` (array[Inventory Transaction Details], required) - The additional details associated with an adjustment type of transaction.
+
+## Inventory Transaction Details (object)
+Represents adjustment transaction details.
+
+### Properties
++ `businessAssetId`: 1 (number, required) - {LONG} The ID of the business asset that represents the storage area.
++ `transactionQuantity`: 10 (number, required) - {INT} - The change in quantity.
+
+## Inventory Transaction Response (Inventory Transaction)
+Represents an inventory transaction with audit fields and id included
+
+### Properties
++ `id`: 1234567890 (number, required) - {INT} The ID for the transaction object.
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
