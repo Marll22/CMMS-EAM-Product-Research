@@ -1,0 +1,162 @@
+<?php
+
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\node\NodeInterface;
+use Drupal\Core\Routing\RouteMatchInterface;
+
+use Drupal\ucb_tma_interface\InterfaceController\TmaFrontController;
+use Drupal\Component\Serialization\Json;
+
+/**
+ * Implements hook_webform_element_alter().
+ */
+function ucb_tma_interface_webform_element_alter(array &$element, \Drupal\Core\Form\FormStateInterface $form_state, array $context) {
+    if(array_key_exists("#webform_id", $element)) {
+		if ($element['#webform_id'] === 'report_a_problem--building' || $element['#webform_id'] === 'request_services--building') {
+			if (isset($element['#default_value']) && strlen($element['#default_value'])) {
+				$building_default = (string) $element['#default_value'];
+				$building_name = $building_default;
+				$building_pk = is_numeric($building_default) ? (int) $building_default : 0;
+
+				// If an old submission stored the numeric building PK, build a minimal pk=>name
+				// map so previews/edit forms show the human label instead of "31".
+				if ($building_pk > 0) {
+					try {
+						$builder = \Drupal::service('ucb_tma_interface.location_feed_payload');
+						$buildings = is_object($builder) && method_exists($builder, 'getFeedItems') ? $builder->getFeedItems('Building', NULL) : [];
+						if (is_array($buildings)) {
+							foreach ($buildings as $b) {
+								if (!is_array($b)) {
+									continue;
+								}
+								if ((int) ($b['pk'] ?? 0) !== $building_pk) {
+									continue;
+								}
+								$name = $b['name'] ?? NULL;
+								if (is_string($name) && $name !== '') {
+									$element['#options'] = [(string) $building_pk => (string) $name];
+									break;
+								}
+							}
+						}
+					}
+					catch (\Throwable $e) {
+						// Ignore; fallback behavior will display the raw stored value.
+					}
+				}
+
+				// Prefer the Platform-backed location routes, not legacy /rest/* endpoints.
+				// Select facility id from building taxonomy.
+				$query = \Drupal::database()->select('taxonomy_term_field_data', 'fn');
+				$query->addField('fi', 'field_tma_facility_id_value');
+				$query->join('taxonomy_term__field_tma_facility_id', 'fi', 'fn.tid = fi.entity_id');
+				$query->condition('fn.name', $building_name);
+				$facility_id = $query->execute()->fetchField();
+				$facility_id = is_numeric($facility_id) ? (int) $facility_id : 0;
+				if ($facility_id > 0) {
+					try {
+						$builder = \Drupal::service('ucb_tma_interface.location_feed_payload');
+						$buildings = is_object($builder) && method_exists($builder, 'getFeedItems') ? $builder->getFeedItems('Building', NULL) : [];
+						$new_options = [];
+						if (is_array($buildings)) {
+							foreach ($buildings as $b) {
+								if (!is_array($b)) {
+									continue;
+								}
+								// connector is facility id.
+								if ((int) ($b['connector'] ?? 0) !== $facility_id) {
+									continue;
+								}
+								$name = $b['name'] ?? NULL;
+								if (is_string($name) && $name !== '') {
+									$new_options[$name] = $name;
+								}
+							}
+						}
+						if (!empty($new_options)) {
+							$element['#options'] = $new_options;
+						}
+					}
+					catch (\Throwable $e) {
+						if (\Drupal::config('ucb_tma_interface.settings')->get('debug_api_logging')) {
+							\Drupal::logger('ucb_tma_interface')->notice('Dropdown buildings build exception: @msg', ['@msg' => $e->getMessage()]);
+						}
+					}
+				}
+			}
+			$element['#validated'] = TRUE;
+        } else if ($element['#webform_id'] === 'report_a_problem--area' || $element['#webform_id'] === 'request_services--area') {
+			if (isset($element['#default_value']) && strlen($element['#default_value'])) {
+				$area_name = $element['#default_value']; // 19 for Darley South
+				// select building id from area taxonomy
+				$query = \Drupal::database()->select('taxonomy_term_field_data', 'bn');
+				$query->addField('bi', 'field_tma_building_id__value');
+				$query->join('taxonomy_term__field_tma_building_id_', 'bi', 'bn.tid = bi.entity_id');
+				$query->condition('bn.name', $area_name);
+				$building_id = $query->execute()->fetchField();
+				$building_id = is_numeric($building_id) ? (int) $building_id : 0;
+				if ($building_id > 0) {
+					try {
+						$builder = \Drupal::service('ucb_tma_interface.location_feed_payload');
+						$areas = is_object($builder) && method_exists($builder, 'getFeedItems') ? $builder->getFeedItems('Area', NULL) : [];
+						$new_options=array();
+						if (is_array($areas)) {
+							foreach($areas as $a) {
+								if (!is_array($a)) {
+									continue;
+								}
+								// connector is building id.
+								if ((int) ($a['connector'] ?? 0) !== $building_id) {
+									continue;
+								}
+								$name = $a['name'] ?? NULL;
+								if (!is_string($name) || $name === '') {
+									continue;
+								}
+								$desc = trim((string) ($a['description'] ?? ''));
+								$new_options[$name] = $desc !== '' ? ($name . ', ' . $desc) : $name;
+							}
+						}
+						if (!empty($new_options)) {
+							$element['#options'] = $new_options;
+						}
+					}
+					catch (\Throwable $e) {
+						if (\Drupal::config('ucb_tma_interface.settings')->get('debug_api_logging')) {
+							\Drupal::logger('ucb_tma_interface')->notice('Dropdown areas build exception: @msg', ['@msg' => $e->getMessage()]);
+						}
+					}
+				}
+			}
+			$element['#validated'] = TRUE;
+        } else if ($element['#webform_id'] === 'umc_maintenance_request--room') {
+			// Options are filled in the browser from /tma/location/area
+			// submitted value is the platform area id
+			$element['#validated'] = TRUE;
+//        } elseif ($element['#webform_id'] === 'report_a_problem--facility') {
+//			ksm($element);
+        }
+    }
+}
+
+function ucb_tma_interface_webform_submission_form_alter(array &$form, \Drupal\Core\Form\FormStateInterface $form_state, $form_id) {
+	// Ensure the FixIt UI behavior JS is attached - needed for exception popups and location dropdown UX
+	try {
+		$webform_id = $form['#webform_id'] ?? NULL;
+		if ($webform_id === 'report_a_problem' || $webform_id === 'request_services') {
+			$form['#attached']['library'][] = 'ucb_tma_interface/report';
+		}
+		if ($webform_id === 'fix_it_survey') {
+			$form['#attached']['library'][] = 'ucb_tma_interface/ucb-fixit-survey';
+		}
+		if ($webform_id === 'umc_maintenance_request') {
+			$form['#attached']['library'][] = 'ucb_tma_interface/umc';
+		}
+	}
+	catch (\Throwable) {
+		// Ignore.
+	}
+}
+

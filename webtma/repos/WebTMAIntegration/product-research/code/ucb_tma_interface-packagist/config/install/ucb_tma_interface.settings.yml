@@ -1,0 +1,16 @@
+# v7
+authentication_user: "FIXIT"
+authentication_pass: ""
+authentication_client_name: "ucb"
+base_url: "https://tma.colorado.edu/webTMA7/platformapi"
+
+# When enabled, logs request/response payloads for debugging.
+# WARNING: may include requestor PII (name/email/phone) and request text.
+debug_api_logging: false
+
+# Platform WorkRequest: RequestTypes.Code for Fix It (see /v2/RequestTypes).
+platform_request_type_code: "WEB"
+
+# RequestLog LocationTypeId: Facility = 10, Area = 7
+platform_facility_location_type_id: 10
+platform_area_location_type_id: 7
