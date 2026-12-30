@@ -12,7 +12,7 @@ Saved in `product-research/code/`:
 - `code/n8n-nodes-servicechannel/` — Unpacked npm `n8n-nodes-servicechannel@0.1.5` (Work Orders, Invoices, Proposals n8n connector).
 - `code/servicechannel-python-gitlab/` — Unpacked GitLab `harrytotwojstary/servicechannel_python_client` (Python client with OAuth auth & work order tests).
 
-Forked in `@Marll22`: `ServiceChannel.Api`, `sc-workorders-mcp`, `FieldAdv.ServiceChannel.Webhooks`, `tap-servicechannel`.
+Imported into this repository: `servicechannel/repos/ServiceChannel.Api/`, `servicechannel/repos/sc-workorders-mcp/`, `servicechannel/repos/FieldAdv.ServiceChannel.Webhooks/`, `servicechannel/repos/tap-servicechannel/`.
 Additional NuGet package found: `AspNet.Security.OAuth.ServiceChannel@11.0.1`.
 
 ## Verified Sources

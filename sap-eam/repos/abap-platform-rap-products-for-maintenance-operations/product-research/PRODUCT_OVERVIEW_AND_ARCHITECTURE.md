@@ -1,6 +1,6 @@
 # SAP EAM (SAP S/4HANA Asset Management) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/abap-platform-rap-products-for-maintenance-operations`
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `sap-eam/repos/abap-platform-rap-products-for-maintenance-operations/`
 **Category:** Enterprise Plant Maintenance / ERP-Embedded EAM
 **Primary Industries:** Global Manufacturing, Oil & Gas, Chemicals, Utilities, Mining, Aerospace, Transportation
 

@@ -1,6 +1,6 @@
 # IFS Ultimo — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/HelloID-Conn-Prov-Target-Ultimo`
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `ifs-ultimo/repos/HelloID-Conn-Prov-Target-Ultimo/`
 **Category:** Enterprise Asset Management (EAM) / Cloud CMMS (part of IFS)
 **Primary Industries:** Manufacturing, Logistics & Maritime, Infrastructure, Healthcare, Facilities, Fleet
 

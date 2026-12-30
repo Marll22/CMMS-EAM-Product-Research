@@ -18,7 +18,7 @@
 - **eMaint X5:** Supported on modern iPaaS platforms (e.g., Workato triggers for new/updated records) alongside REST API integrations.
 
 ## 4. Public Code
-- Forked in `@Marll22`: `Marll22/eMaintAPIClient` (C#/.NET client library).
+- Imported into this repository: `emaint-cmms/repos/eMaintAPIClient/` (C#/.NET client library).
 
 ## Verified Sources
 - https://api.x4.emaint.com/

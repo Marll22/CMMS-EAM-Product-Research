@@ -14,7 +14,7 @@
 - `specs/fiix-nosdk-guide.html` — Full official Fiix No-SDK API Documentation (74 KB).
 - `code/fiix-cmms-client-npm/` — Unpacked official npm package `fiix-cmms-client@2.41.0` (full JS client source `src/fiix-cmms-client.js`, unit tests, and dist bundle).
 
-Additional forked repos in `@Marll22`:
+Imported copies in this repository:
 - `fiix-cmms-api`, `fiix-cmms-client-js`, `fiix-cmms-client-java`, `fiix-cmms-api-java-examples`, `serial-port-reader`, `node-JS-meter-reading-handler`, `python-fiix-cmms-client`, `FiixCmms.Client.Net`.
 
 ## Verified Sources

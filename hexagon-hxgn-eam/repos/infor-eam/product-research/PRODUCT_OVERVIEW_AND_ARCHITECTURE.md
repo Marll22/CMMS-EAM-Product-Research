@@ -1,6 +1,6 @@
 # Hexagon HxGN EAM (formerly Infor EAM) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/infor-eam` (alongside CERN's `eam-light-backend`, `eam-light-frontend`, `eam-wshub-core`, `eam-components`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `hexagon-hxgn-eam/repos/infor-eam/` (alongside CERN's `hexagon-hxgn-eam/repos/eam-light-backend/`, `hexagon-hxgn-eam/repos/eam-light-frontend/`, `hexagon-hxgn-eam/repos/eam-wshub-core/`, `hexagon-hxgn-eam/repos/eam-components/`)
 **Category:** Enterprise Asset Management (EAM) / Asset Investment Planning
 **Primary Industries:** Industrial Manufacturing, Transit/Rail, Healthcare, Utilities, Public Sector, Research Facilities (e.g., CERN)
 
@@ -15,7 +15,7 @@ HxGN EAM (formerly Infor EAM / Datastream 7i) is a deeply configurable enterpris
 - **Extensibility:** FlexSQL (database trigger-like business rules), Extensible Framework (JavaScript UI extensions), User Defined Screens (UDS), and REST/SOAP Web Services.
 
 ## 2. Standout Differentiators for Nuvolo Bot to Study
-1. **CERN Open-Source EAM Light Ecosystem:** CERN published full production Java/React codebases (`eam-wshub-core`, `eam-light-backend`, `eam-light-frontend`, `eam-components`) wrapping HxGN EAM SOAP/REST services—an extraordinary real-world blueprint for building a clean modern UI & microservice layer over a complex EAM.
+1. **CERN Open-Source EAM Light Ecosystem:** CERN published full production Java/React codebases (`hexagon-hxgn-eam/repos/eam-wshub-core/`, `hexagon-hxgn-eam/repos/eam-light-backend/`, `hexagon-hxgn-eam/repos/eam-light-frontend/`, `hexagon-hxgn-eam/repos/eam-components/`) wrapping HxGN EAM SOAP/REST services—an extraordinary real-world blueprint for building a clean modern UI & microservice layer over a complex EAM.
 2. **Unified `R5OBJECTS` Model:** Modeling Assets, Positions, Systems, and Locations cleanly with distinct behavior while sharing hierarchy/PM/WO mechanics.
 3. **Built-in Calibration & Case Management:** Native test-point calibration workflows and Reliability/Asset Investment Planning.
 

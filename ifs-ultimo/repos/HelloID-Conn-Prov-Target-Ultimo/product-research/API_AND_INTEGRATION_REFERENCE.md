@@ -10,7 +10,7 @@
 - `specs/ultimo-rest-api-guide.md` — Official IFS Ultimo REST API guide Markdown.
 - `code/UltimoSDK-nuget/` — Unpacked NuGet package `UltimoSDK@1.5.1` (C#/.NET client library for the Ultimo API).
 
-Forked in `@Marll22`: `Marll22/HelloID-Conn-Prov-Target-Ultimo` (PowerShell target connector for Ultimo employee/user provisioning).
+Imported into this repository: `ifs-ultimo/repos/HelloID-Conn-Prov-Target-Ultimo/` (PowerShell target connector for Ultimo employee/user provisioning).
 
 ## Verified Sources
 - https://developer.ultimo.net/llms.txt

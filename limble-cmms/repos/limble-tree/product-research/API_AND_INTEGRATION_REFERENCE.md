@@ -23,12 +23,12 @@
 
 ## 4. Public Code & Forked Repos
 
-Forked into `@Marll22`:
+Imported into this repository:
 
-- `Marll22/limble-tree` (official Angular tree library `@limble/limble-tree@7.0.1`)
-- `Marll22/LimbleConnector`
-- `Marll22/limble-mcp`
-- `Marll22/LimbleAPIIntegration`
+- `limble-cmms/repos/limble-tree/` (official Angular tree library `@limble/limble-tree@7.0.1`)
+- `limble-cmms/repos/LimbleConnector/`
+- `limble-cmms/repos/limble-mcp/`
+- `limble-cmms/repos/LimbleAPIIntegration/`
 
 ## Verified Sources
 

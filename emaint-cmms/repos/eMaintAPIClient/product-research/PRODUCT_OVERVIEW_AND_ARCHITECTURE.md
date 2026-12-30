@@ -1,6 +1,6 @@
 # eMaint CMMS (Fluke Reliability) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/eMaintAPIClient`
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `emaint-cmms/repos/eMaintAPIClient/`
 **Category:** Configurable Enterprise CMMS / Reliability Platform (Fluke Reliability)
 **Primary Industries:** Manufacturing, Life Sciences / Pharma (21 CFR Part 11), Healthcare, Energy, Fleet, Facilities
 

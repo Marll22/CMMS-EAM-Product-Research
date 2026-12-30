@@ -16,7 +16,7 @@ Saved in `product-research/code/`:
 - `code/openfn-language-maximo/` — Unpacked npm `@openfn/language-maximo@0.6.4` OpenFn adaptor source.
 - `code/maximo-mcp-server-npm/` — Unpacked npm `@soumyaprasadrana/maximo-mcp-server@2.1.1` enterprise Maximo MCP server.
 
-Forked in `@Marll22`: `maximo-scripting`, `cli`, `ansible-devops`, `vscode-autoscript-deploy`, `maximo-api-client-public`, `Max_autoscripts`.
+Imported into this repository: `ibm-maximo/repos/maximo-scripting/`, `ibm-maximo/repos/cli/`, `ibm-maximo/repos/ansible-devops/`, `ibm-maximo/repos/vscode-autoscript-deploy/`, `ibm-maximo/repos/maximo-api-client-public/`, `ibm-maximo/repos/Max_autoscripts/`.
 
 ## Verified Sources
 - https://ibm-maximo-dev.github.io/maximo-restapi-documentation/oas

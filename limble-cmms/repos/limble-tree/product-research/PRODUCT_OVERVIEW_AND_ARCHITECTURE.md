@@ -1,6 +1,6 @@
 # Limble CMMS — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/limble-tree` (alongside `LimbleConnector`, `limble-mcp`, `LimbleAPIIntegration`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `limble-cmms/repos/limble-tree/` (alongside `limble-cmms/repos/LimbleConnector/`, `limble-cmms/repos/limble-mcp/`, `limble-cmms/repos/LimbleAPIIntegration/`)
 **Category:** Cloud CMMS for SMB & Mid-Market Industrial / Facility Maintenance
 **Primary Industries:** Manufacturing, Facilities, Healthcare/Life Sciences (21 CFR Part 11 edition), Hospitality, Food & Beverage
 

@@ -1,6 +1,6 @@
 # FMX (Facilities Management eXpress) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/example-api-attachment-download`
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `fmx/repos/example-api-attachment-download/`
 **Category:** Cloud CMMS & Facilities / Event Scheduling Platform
 **Primary Industries:** K-12 & Higher Education, Local Government, Commercial Real Estate, Manufacturing, Faith/Nonprofit
 

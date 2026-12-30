@@ -1,6 +1,6 @@
 # ServiceChannel — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/ServiceChannel.Api` (alongside `sc-workorders-mcp`, `FieldAdv.ServiceChannel.Webhooks`, `tap-servicechannel`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `servicechannel/repos/ServiceChannel.Api/` (alongside `servicechannel/repos/sc-workorders-mcp/`, `servicechannel/repos/FieldAdv.ServiceChannel.Webhooks/`, `servicechannel/repos/tap-servicechannel/`)
 **Category:** Multi-Site Facilities Management & Contractor Dispatch Marketplace (Fortive)
 **Primary Industries:** Multi-Site Retail, Restaurants/QSR, Grocery, Banking Branches, Commercial Chains, Healthcare Clinics
 
@@ -16,7 +16,7 @@ ServiceChannel is purpose-built for **outsourced multi-site facilities managemen
 ## 2. Standout Differentiators for Nuvolo Bot to Study
 1. **Two-Sided Subscriber / Provider Architecture:** Dual-persona API permissions (Subscriber Super Admin vs. Provider Automation Admin) with automated contractor dispatch, GPS check-in verification, and NTE/proposal/invoice auditing.
 2. **Criteria-Filtered Webhooks (`/NotificationWebHooks`):** Subscribers/providers can filter webhook subscriptions by object type and matching criteria before delivery.
-3. **Rich Public Integration Ecosystem:** Official Swagger v3, OAuth 2.0 middleware (`AspNet.Security.OAuth.ServiceChannel`), Singer ETL tap (`tap-servicechannel`), n8n node (`n8n-nodes-servicechannel`), MCP server (`sc-workorders-mcp`), and Python/C# SDKs.
+3. **Rich Public Integration Ecosystem:** Official Swagger v3, OAuth 2.0 middleware (`AspNet.Security.OAuth.ServiceChannel`), Singer ETL tap (`servicechannel/repos/tap-servicechannel/`), n8n node (`n8n-nodes-servicechannel`), MCP server (`servicechannel/repos/sc-workorders-mcp/`), and Python/C# SDKs.
 
 ## Verified Sources
 - https://developer.servicechannel.com/basics/introduction/overview/

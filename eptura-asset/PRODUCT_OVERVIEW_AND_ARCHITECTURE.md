@@ -1,6 +1,6 @@
 # Eptura Asset (formerly Hippo CMMS & ManagerPlus) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** *(No public GitHub fork yet — staged in `/workspace/cmms-product-research/eptura-asset/`)*
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `eptura-asset/`
 **Category:** Cloud Asset, Fleet & Facilities Maintenance Management (Eptura)
 **Primary Industries:** Facilities, Fleet, Manufacturing, Healthcare, Hospitality, Commercial Real Estate
 

@@ -1,6 +1,6 @@
 # IBM Maximo Application Suite (MAS / Manage) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/maximo-scripting` (alongside `cli`, `ansible-devops`, `vscode-autoscript-deploy`, `maximo-api-client-public`, `Max_autoscripts`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `ibm-maximo/repos/maximo-scripting/` (alongside `ibm-maximo/repos/cli/`, `ibm-maximo/repos/ansible-devops/`, `ibm-maximo/repos/vscode-autoscript-deploy/`, `ibm-maximo/repos/maximo-api-client-public/`, `ibm-maximo/repos/Max_autoscripts/`)
 **Category:** Enterprise EAM / Asset Lifecycle Management Suite (Red Hat OpenShift containerized platform)
 **Primary Industries:** Utilities, Energy, Transportation/Transit, Manufacturing, Oil & Gas, Government, Life Sciences
 
@@ -18,7 +18,7 @@ IBM Maximo Application Suite (MAS 8/9) runs on Red Hat OpenShift and unifies **M
 1. **Metadata-Driven Live OpenAPI Generation:** `GET /maximo/oslc/oas?lean=1` (or `?os=MXAPIASSET`) dynamically generates OAS3 Swagger JSON straight from each instance's live Object Structures and custom fields.
 2. **Automation Scripts Engine:** Event-driven server-side scripting (Object Launch Points, Attribute Launch Points, Action/Integration Launch Points) closely analogous to ServiceNow Business Rules & Script Includes.
 3. **OSLC / Lean JSON REST API:** Rich query language (`oslc.where`, `oslc.select`, `oslc.orderBy`, `oslc.pageSize`, `lean=1`) and bulk operations.
-4. **Enterprise DevOps / GitOps (`ibm-mas/cli`, `ansible-devops`, `vscode-autoscript-deploy`):** Full IaC and IDE deployment pipelines for MAS infrastructure and automation scripts.
+4. **Enterprise DevOps / GitOps (`ibm-mas/cli`, `ibm-maximo/repos/ansible-devops/`, `ibm-maximo/repos/vscode-autoscript-deploy/`):** Full IaC and IDE deployment pipelines for MAS infrastructure and automation scripts.
 
 ## Verified Sources
 - https://ibm-maximo-dev.github.io/maximo-restapi-documentation/oas

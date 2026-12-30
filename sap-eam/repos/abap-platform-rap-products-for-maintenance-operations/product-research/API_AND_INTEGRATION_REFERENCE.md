@@ -11,7 +11,7 @@
 - **Functional Location, Maintenance Notification, Measuring Point & Measurement Document APIs.**
 
 ## 3. Public Code
-- Forked in `@Marll22`: `Marll22/abap-platform-rap-products-for-maintenance-operations` (official SAP ABAP RAP sample codebase for Maintenance Operations).
+- Imported into this repository: `sap-eam/repos/abap-platform-rap-products-for-maintenance-operations/` (official SAP ABAP RAP sample codebase for Maintenance Operations).
 
 ## Verified Sources
 - https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/9a02a02d849d4b38a7320d94a71d2a22/c1457e0e539740a29932fbdcf36fea3c.html

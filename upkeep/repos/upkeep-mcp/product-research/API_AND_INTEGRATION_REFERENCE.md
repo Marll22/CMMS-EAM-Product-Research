@@ -16,11 +16,11 @@
 - `specs/upkeep-api-reference.html` — Full official UpKeep API Reference HTML (965 KB).
 - `code/pipedream-upkeep/` — Unpacked from npm `@pipedream/upkeep@0.1.1` (`upkeep.app.mjs`, `common/utils.mjs`).
 
-Additional forked repos in `@Marll22`:
-- `Marll22/upkeep-mcp`
-- `Marll22/pyupkeep`
-- `Marll22/upkeep-py`
-- `Marll22/UpKeep_Automation`
+Imported copies in this repository:
+- `upkeep/repos/upkeep-mcp/`
+- `upkeep/repos/pyupkeep/`
+- `upkeep/repos/upkeep-py/`
+- `upkeep/repos/UpKeep_Automation/`
 
 ## Verified Sources
 - https://developers.onupkeep.com/

@@ -1,6 +1,6 @@
 # Fracttal One — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/Integrations`
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `fracttal-one/repos/Integrations/`
 **Category:** AI-Powered Cloud CMMS / EAM with Native IIoT (FracttalX)
 **Primary Industries:** Facilities, Energy/Renewables, Manufacturing, Food & Beverage, Fleet, Healthcare (60+ countries, strong LATAM/Europe/Global footprint)
 

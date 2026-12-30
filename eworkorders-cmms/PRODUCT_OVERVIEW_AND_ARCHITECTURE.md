@@ -1,6 +1,6 @@
 # eWorkOrders CMMS — Product Overview & Architecture
 
-**Target @Marll22 Repository:** *(No public GitHub fork yet — staged in `/workspace/cmms-product-research/eworkorders-cmms/`)*
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `eworkorders-cmms/`
 **Category:** Cloud CMMS focused on Audit-Ready Maintenance & Compliance
 **Primary Industries:** Manufacturing, Healthcare, Facilities, Food & Beverage, Government, Property Management
 

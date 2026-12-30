@@ -13,8 +13,8 @@
 - `/v2/workorders` (`POST, PUT, DELETE`) — v2 endpoint (paired with `/search` endpoints for querying)
 - Full 522 KB API endpoint & model reference saved in `specs/assetessentials-api-docs.html`.
 
-## 3. Forked Public Code in `@Marll22`
-- `Marll22/CoreApi`, `AssetApi`, `InventoryApi`, `ReportApi`, `SecurityApi`, `EventApi`.
+## 3. Imported public code in this repository
+- `brightly-asset-essentials/repos/CoreApi/`, `brightly-asset-essentials/repos/AssetApi/`, `brightly-asset-essentials/repos/InventoryApi/`, `brightly-asset-essentials/repos/ReportApi/`, `brightly-asset-essentials/repos/SecurityApi/`, `brightly-asset-essentials/repos/EventApi/`.
 
 ## Verified Sources
 - https://help.brightlysoftware.com/Content/API/AssetEssentials/Getting-Started.htm

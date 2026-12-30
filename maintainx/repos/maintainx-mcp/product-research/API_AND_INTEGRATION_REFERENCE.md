@@ -24,10 +24,10 @@ Saved directly in `product-research/code/`:
 - `code/pipedream-maintainx/` — Unpacked from npm `@pipedream/maintainx@0.0.2` (Node.js/Axios client, cursor pagination, Work Order & Conversation methods).
 - `code/corsair-maintainx/` — Unpacked from npm `@corsair-dev/maintainx@0.1.0` (MaintainX REST API TypeScript plugin).
 
-Additional forked repos in `@Marll22`:
-- `Marll22/maintainx-mcp`
-- `Marll22/maintainx-api`
-- `Marll22/nodered-flow-ncd-to-maintainx`
+Imported copies in this repository:
+- `maintainx/repos/maintainx-mcp/`
+- `maintainx/repos/maintainx-api/`
+- `maintainx/repos/nodered-flow-ncd-to-maintainx/`
 
 ## Verified Sources
 - https://help.getmaintainx.com/build/getting-started

@@ -5,8 +5,8 @@
 - **Swagger Documentation URL:** `https://[yourclientname].webtma.com/platformapi/swagger/index.html` (documentation reference for REST endpoints; API field codes do not always match UI default langstrings).
 - **Authentication & Authorization:** Requires assigning Platform API roles to an integration user via `Admin > User Management > Records > API Roles Tab`.
 
-## 2. Forked Public Code in `@Marll22`
-- `Marll22/WebTMAIntegration` — Public WebTMA integration codebase.
+## 2. Imported public code in this repository
+- `webtma/repos/WebTMAIntegration/` — Public WebTMA integration codebase.
 
 ## Verified Sources
 - https://knowledgebase.tmasystems.net/hc/en-us/articles/32889398977933-About-Platform-API

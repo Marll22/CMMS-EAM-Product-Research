@@ -1,6 +1,6 @@
 # Accruent Maintenance Connection & FAMIS 360 — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/Maint_ConnectionAPI_Apps` (alongside `FAMIS360Integration`, `facility360_nodesdk`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `accruent-maintenance-connection/repos/Maint_ConnectionAPI_Apps/` (alongside `accruent-maintenance-connection/repos/FAMIS360Integration/`, `accruent-maintenance-connection/repos/facility360_nodesdk/`)
 **Category:** Enterprise CMMS & IWMS (Accruent / Fortive)
 **Primary Industries:** Healthcare (HTM/Biomed), Manufacturing, Higher Education, Government, Life Sciences, Commercial Facilities
 

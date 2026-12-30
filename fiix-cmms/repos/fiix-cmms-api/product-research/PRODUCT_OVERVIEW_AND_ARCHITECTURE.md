@@ -1,6 +1,6 @@
 # Fiix CMMS (Rockwell Automation) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/fiix-cmms-api` (alongside 7 other forked Fiix repos in `@Marll22`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `fiix-cmms/repos/fiix-cmms-api/` (alongside the other Fiix repos under `fiix-cmms/repos/`)
 **Category:** Cloud CMMS / Industrial Maintenance Platform (part of Rockwell Automation)
 **Primary Industries:** Manufacturing, Industrial Plants, Food & Beverage, Automotive, Mining, Energy
 

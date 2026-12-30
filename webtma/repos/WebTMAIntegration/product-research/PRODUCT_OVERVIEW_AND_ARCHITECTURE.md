@@ -1,6 +1,6 @@
 # TMA Systems (WebTMA 7) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/WebTMAIntegration`
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `webtma/repos/WebTMAIntegration/`
 **Category:** Enterprise CMMS / IWMS / Campus & Healthcare Facilities Management
 **Primary Industries:** Higher Education, Healthcare (HTM/Biomed & Facilities), Corporate Campuses, Government, Manufacturing
 

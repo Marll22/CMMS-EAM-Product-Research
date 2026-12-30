@@ -1,6 +1,6 @@
 # UpKeep — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/upkeep-mcp` (alongside `pyupkeep`, `upkeep-py`, `UpKeep_Automation`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `upkeep/repos/upkeep-mcp/` (alongside `upkeep/repos/pyupkeep/`, `upkeep/repos/upkeep-py/`, `upkeep/repos/UpKeep_Automation/`)
 **Category:** Mobile-first CMMS & Asset Operations Management (AOM)
 **Primary Industries:** Manufacturing, Facilities, Fleet, Field Service, Property Management
 

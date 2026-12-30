@@ -1,6 +1,6 @@
 # MaintainX — Product Overview & Architecture
 
-**Target @Marll22 Repository:** `Marll22/maintainx-mcp` (alongside `maintainx-api`, `nodered-flow-ncd-to-maintainx`)
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `maintainx/repos/maintainx-mcp/` (alongside `maintainx/repos/maintainx-api/`, `maintainx/repos/nodered-flow-ncd-to-maintainx/`)
 **Category:** Mobile-first CMMS / Frontline Operations Platform
 **Primary Industries:** Manufacturing, Facilities Management, Food & Beverage, Fleet, Frontline Industrial Operations
 
@@ -25,7 +25,7 @@ MaintainX is a cloud-native, multi-tenant SaaS CMMS built around mobile-first fr
 ## 3. Integrations & AI Capabilities
 - **REST API (v1):** Bearer-token authenticated JSON REST API (`https://api.getmaintainx.com/v1`) with cursor-based pagination (`nextCursor`).
 - **MaintainX MCP Server:** Official Model Context Protocol (MCP) server for read-only AI assistant integration (Claude, ChatGPT).
-- **IoT & Automation:** Native integrations + webhooks + Pipedream (`@pipedream/maintainx`), Node-RED (`nodered-flow-ncd-to-maintainx`), and third-party connectors.
+- **IoT & Automation:** Native integrations + webhooks + Pipedream (`@pipedream/maintainx`), Node-RED (`maintainx/repos/nodered-flow-ncd-to-maintainx/`), and third-party connectors.
 
 ## 4. Standout Differentiators for Nuvolo Bot to Study
 1. **Parent / Sub-Work Order Decomposition:** Clean UX for line-based or multi-asset rounds without duplicating top-level schedules.
