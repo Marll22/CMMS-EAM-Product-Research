@@ -1,0 +1,2487 @@
+FORMAT: 1A
+HOST: https://v1.api.dudesolutions.io
+
+COLLECTPARAMETERS: TRUE
+NULLIFY404: TRUE
+VALIDATEREQUIREDPARAMETERS: FALSE
+USECOMMONSDKLIBRARY: TRUE
+GENERATEASYNCCODE: TRUE
+GENERATEINTERFACES: TRUE
+USEMETHODPREFIX: TRUE
+USEMODELPOSTFIX: FALSE
+USECONTROLLERPOSTFIX: FALSE
+USEENUMPOSTFIX: FALSE
+USECONSTRUCTORSFORCONFIG: TRUE
+CSHARPDEFAULTNAMESPACE: DSI.SDK.Unified
+JAVADEFAULTNAMESPACE: io.dudesolutions.unified
+BRANDLABEL: Dude Solutions, Inc.
+USERAGENT: Dude SDK
+ARRAYSERIALIZATION: Plain
+
+# Dude Unified Api
+![Dude Solutions](https://dudesolutions.com/assets/img/logo.png)
+
+## Authentication
+*Dude Api* uses OAuth v2 Authorization. First you create a new (or acquire existing) OAuth v2 token using [DudeAuth](https://www.dudeauth.com/).
+
+New to *OAuth*?  Check out the [OAuth Bible](http://oauthbible.com/) for good reference material.
+
+## Media Types
+Where applicable this API uses the *JSON* media-type to represent resources.
+
+Requests and responses with a message-body use plain JSON to set or update resources.
+
+## Error States
+Common [HTTP Response Status Codes](https://github.com/for-GET/know-your-http-well/blob/master/status-codes.md) are used throughout this API.
+
+In addition to standard response codes the response object returned from the server during an exception event may contain additional information in the following JSON format:
+
+        {
+            "message": "SOME MESSAGE",
+            "dudeReferenceId": "3523845A-4729-4CCB-9E16-01DEADF6C2DF",
+            "stackTrace": "Null, Typically"
+        }
+
+## Data Restriction
+Depending on the access level granted to the calling client certain data elements throughout this API will be removed and not returned.
+
+## Dates & Times
+All dates and times are represented in [ISO-8601](https://en.wikipedia.org/wiki/ISO_8601) format.  In addition, *Dude Api* will always provide [Coordinated Universal Time](https://en.wikipedia.org/wiki/Coordinated_Universal_Time).
+
+The API is capable of parsing most date and time formats, however we do require UTC dates and times be provided from all calling systems.  We highly recommend you utilize the ISO-8601 standard when communicating dates and time to the API as well.
+
+## Known Issues
+None at this time
+
+## Documentation Notes
+In Progress
+
+# Group System Information
+
+## System Information [/]
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (System Information)
+
+# Group Health
+
+## Heartbeat [/heartbeat]
+The heartbeat is exposed and provided to check for availability of the service.
+Any response that does not provide a ```200 OK``` response code should be treated as an error.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Heartbeat)
+
+# Group Assets
+
+## Business Asset Collection [/accounts/{accountId}/businessassets{?q,parentId,name,description,isActive,isWorkOrderAsset,isInventoryStorageArea,businessAssetTypeId,includeDescendants,ancestorNamePath,page,pagesize,orderby,includeAudit,updatedDateTimeFrom,updatedDateTimeTo}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer.
+    + q: Sample (string, optional) - Custom query object.
+    + parentId: 1 (number, optional) - {LONG} The ID of the parent as a long.
+    + name: Facility (string, optional) - The name of the asset.
+    + description: Big Building (string, optional) - The description of the asset.
+    + isActive: true (string, optional) - Return active or inactive assets?
+    + isWorkOrderAsset: true (boolean, optional) - Indicates if the asset is for work orders.
+    + isInventoryStorageArea: true (boolean, optional) - Indicates if the asset is for inventory purposes.
+    + businessAssetTypeId: 1 (number, optional) - {INT} Return assets that match a specific asset type.
+    + includeDescendants: true (boolean, optional) - Include descendant assets or just the current level?
+    + ancestorNamePath: `|A|B` (string, optional) - Filter assets by AncestorNamePath
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: AncestorIdPath asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset], required)
+
+### POST
+
++ Request
+    + Attributes (Business Asset Create)
+
++ Response 201 (application/json)
+    + Attributes (Business Asset)
+
+## Business Asset Detail [/accounts/{accountId}/businessassets/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {LONG} ID of the business asset in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Business Asset)
+
+### PUT
+
++ Request
+    + Attributes (Business Asset Update)
+
++ Response 200 (application/json)
+    + Attributes (Business Asset)
+
+### DELETE
+
++ Response 204
+
+## Business Asset Attribute Collection [/accounts/{accountId}/businessassets/{businessAssetId}/businessassetattributes{?q,page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer.
+    + businessAssetId: 1 (required, number) - {LONG} ID of the asset in the form of an integer.
+    + q: Sample (string, optional) - Custom query object.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: AncestorIdPath asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset Attribute], required)
+
+### POST
+
++ Request
+    + Attributes (Business Asset Attribute Create)
+
++ Response 201 (application/json)
+    + Attributes (Business Asset Attribute)
+
+## Business Asset Attribute Detail [/accounts/{accountId}/businessassets/{businessAssetId}/businessassetattributes/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + businessAssetId: 1 (required, number) - {LONG} ID of the asset in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the business asset in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### PUT
+
++ Request
+    + Attributes (Business Asset Attribute)
+
++ Response 200 (application/json)
+    + Attributes (Business Asset Attribute)
+
+## Business Asset Attachment Collection [/accounts/{accountId}/businessassets/{businessAssetId}/attachments{?page,pagesize,orderby,includeAudit,updatedDateTimeFrom,updatedDateTimeTo}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + businessAssetId: 12345 (required, number) - {LONG} ID of the business asset in the form of a long
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset Attachment], required)
+
+### POST
+
++ Request
+    + Attributes (Attachment)
+
++ Response 201 (application/json)
+    + Attributes (Business Asset Attachment)
+
+## Business Asset Attachment Detail [/accounts/{accountId}/businessassets/{businessAssetId}/attachments/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + businessAssetId: 12345 (required, number) - {LONG} ID of the business asset in the form of a long
+    + id: 12345 (required, number) - {INT} ID of the attachment in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Business Asset Attachment)
+
+### DELETE
+
++ Response 204
+
+## Business Asset Type Collection [/accounts/{accountId}/businessassettypes{?page,pagesize,orderby,includeAudit,isActive}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + isActive: true (boolean, optional) - Flag to indicate whether to return inactive BusinessAssetTypes
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset Type], required)
+
+### POST
+
++ Request
+    + Attributes (Business Asset Type Create)
+
++ Response 201 (application/json)
+    + Attributes (Business Asset Type)
+
+## Business Asset Type Detail [/accounts/{accountId}/businessassettypes/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the business asset type in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Business Asset Type)
+
+### PUT
+
++ Request
+    + Attributes (Business Asset Type Update)
+
++ Response 200 (application/json)
+    + Attributes (Business Asset Type)
+
+## Business Asset Attribute Type Collection [/accounts/{accountId}/businessassettypes/{businessAssetTypeId}/businessassetattributetypes{?page,pagesize,orderby}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + businessAssetTypeId: 12345 (required, number) - {INT} ID of the business asset type in the form of an integer
+    + page: 1 (number, optional) - The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset Attribute Type], required)
+
+## Business Asset Category Collection [/businessassetcategories{?page,pagesize,orderby,includeAudit}]
+Retrieve all business asset categories
+
++ Parameters
+    + page: 1 (number, optional) - The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset Category], required)
+
+## Business Asset Category Detail [/businessassetcategories/{id}]
+Retrieve an individual business asset category
+
++ Parameters
+    + id: 12345 (required, number) - {INT} ID of the business asset category in the form of an integer
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Business Asset Category)
+
+## Business Asset Category Attribute Type Collection [/businessassetcategories/{businessAssetCategoryId}/businessassetattributetypes{?page,pagesize,orderby,includeAudit}]
+Retrieve all Business Asset Attribute Types for a specified Business Asset Category
+
++ Parameters
+    + businessAssetCategoryId: 12345 (required, number) - {INT} ID of the business asset category in the form of an integer.
+    + page: 1 (number, optional) - The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Business Asset Attribute Type], required)
+
+# Group Calendar Events
+Calendar event endpoints.
+
+## Calendar Events Collection [/accounts/{accountId}/calendarEvents{?page,pagesize,orderby,scheduledStartDateFrom,scheduledStartDateTo,scheduledEndDateFrom,scheduledEndDateTo,workType,assignees,businessAsset,includeDescendants,priority,purpose,status}]
+Retieve all Calendar Events for a specified Account
+
+### GET
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + scheduledStartDateFrom: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + scheduledStartDateTo: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + scheduledEndDateFrom: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + scheduledEndDateTo: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + workType: Evaluations (string, optional) - {ARRAY} A string describing the work types to include in the resulting collection.
+    + assignees: 1 (number, optional) - {ARRAY} {INT} Filter by the user assigned to the work order.
+    + businessAsset: 1 (number, optional) - {ARRAY} {LONG} Filter by the business asset assigned to the work order.
+    + includeDescendants: true (boolean, optional) - Flag to include projections assigned to descendants of the specified business assets.
+    + priority: Low (enum[string], optional) - Filter by the priority of work orders.
+        + Members
+            + Low (string)
+            + Medium (string)
+            + High (string)
+            + Emergency (string)
+    + purpose: 1 (number, optional) - {ARRAY} {INT} Filter by the purpose of work orders.
+    + status: NewRequest (enum[string], optional) - Filter by the work order status.  Acceptable values: NewRequest, WorkInProgress, Complete, Void.
+        + Members
+            + NewRequest (string)
+            + WorkInProgress (string)
+            + Complete (string)
+            + Void (string)
+            + OnHold (string)
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Calendar Event]) - The Calendar Event collection
+
+# Group Calendar Projections
+Calendar projection endpoints.
+
+## Calendar Projection Collection [/accounts/{accountId}/calendarProjections{?page,pagesize,orderby,scheduledStartDateFrom,scheduledStartDateTo,dueDateFrom,dueDateTo,workType,pmScheduleId,assignees,businessAsset,includeDescendants,priority,purpose}]
+Retieve all Calendar Projections for a specified Account
+
+### GET
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + scheduledStartDateFrom: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + scheduledStartDateTo: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + dueDateFrom: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + dueDateTo: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+    + workType: Evaluations (string, optional) - {ARRAY} A string describing the work types to include in the resulting collection.
+    + pmScheduleId: 1 (number, optional) - {ARRAY} An ID of the Preventive Maintenance Schedule by which to filter the collection.
+    + assignees: 1 (number, optional) - {ARRAY} {INT} Filter by the user assigned to the work order.
+    + businessAsset: 1 (number, optional) - {ARRAY} {LONG} Filter by the business asset assigned to the work order.
+    + includeDescendants: true (boolean, optional) - Flag to include projections assigned to descendants of the specified business assets.
+    + priority: Low (enum[string], optional) - Filter by the priority of work orders.
+        + Members
+            + Low (string)
+            + Medium (string)
+            + High (string)
+            + Emergency (string)
+    + purpose: 1 (number, optional) - {ARRAY} {INT} Filter by the purpose of work orders.
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Calendar Event]) - The Calendar Event collection
+
+# Group Quantities
+
+## Quantities [/quantities{?hasUnitOfIssue,unitKey,page,pagesize,orderby}]
+
+### GET
+
++ Parameters
+    + hasUnitOfIssue: true (boolean, optional) - Filter the response list to include only those quantities that have units of measure with their isUnitOfIssue flag set to true.
+    + unitKey: inch (string, optional) - Filter the response list to include only those quantities that have unit keys of the given type.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Quantity]) - The Quantity response collection.
+
+## Units of Measure [/quantities/{quantityTypeId}/unitsOfMeasure{?isUnitOfIssue,measurementSystem,page,pagesize,orderby}]
+
++ Parameters
+    + quantityTypeId: 12345 (required, number) - {INT} ID of the measurement type in the form of an integer
+    + isUnitOfIssue: true (boolean, optional) - Filter the response list to include only those quantities that have units of measure with their isUnitOfIssue flag set to true.
+    + measurementSystem: 1 (number, optional) - {INT} - The measurement system this unit belongs to.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: unitKey asc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Unit Of Measure]) - The Unit of Measure response collection.
+
+### POST
+
++ Response 201 (application/json)
+
+# Group PM Schedules
+
+## PM Schedule Collection [/accounts/{accountId}/pmschedules{?page,pagesize,orderby,q,isactive,includeAudit,assignees,businessAssets,includeDescendants}]
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + isactive: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + assignees: 1 (number, optional) - {ARRAY} {INT} Filter by the user assigned to the work order.
+    + businessAssets: 1 (number, optional) - {ARRAY} {LONG} Filter by the business asset assigned to the work order.
+    + includeDescendants: true (boolean, optional) - Flag to include pm schedules assigned to descendants of the specified business assets.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[PmSchedule], required)
+
+## PM Schedule Create [/accounts/{accountId}/pmschedules{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request
+    + Attributes (Base PmSchedule)
+
++ Response 201 (application/json)
+    + Attributes (PmSchedule)
+
+## Pm Schedule Detail [/accounts/{accountId}/pmschedules/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {LONG} ID of the pm schedule
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (PmSchedule)
+
+### PUT
+
++ Request
+    + Attributes (PmSchedule)
+
++ Response 200 (application/json)
+    + Attributes (PmSchedule)
+
+## Pm Schedule Run Dates [/accounts/{accountId}/pmschedules/{id}/rundates]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {LONG} ID of the pm schedule
+
+### PUT
+
++ Request
+    + Attributes (Update PmSchedule Run Dates)
+
++ Response 200 (application/json)
+    + Attributes (PmSchedule)
+
+## PM Projection Collection [/accounts/{accountId}/pmschedules/{pmScheduleId}/projections{?page,pagesize,orderby,includeAudit,workOrderTemplateId,businessAsset}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + pmScheduleId: 1 (required, number) - {LONG} ID of the PM Schedule in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Name asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + workOrderTemplateId: 1 (optional, number) - {INT} ID of the WorkOrderTemplate in the form of an integer
+    + businessAsset: 1 (number, optional) - {ARRAY} {LONG} ID of the BusinessAsset in the form of an integer
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[PMProjection], required)
+
+## PM Projection Create [/accounts/{accountId}/pmschedules/{pmScheduleId}/projections]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + pmScheduleId: 1 (required, number) - {LONG} ID of the PM Schedule in the form of an integer
+
+### POST
+
++ Request
+  + Attributes (PMProjection Create)
+
++ Response 201 (application/json)
+    + Attributes (PMProjection)
+
+## PM Projection Detail [/accounts/{accountId}/pmschedules/{pmScheduleId}/projections/{id}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + pmScheduleId: 1 (required, number) - {LONG} ID of the PM Schedule in the form of an integer
+    + id: 1 (required, number) - {LONG} The ID of the projection to be deleted
+
+### DELETE
+
++ Response 204
+
+# Group Manufacturers
+
+## Manufacturer Collection [/accounts/{accountId}/manufacturers{?page,pagesize,orderby,q,includeAudit}]
+Retrieve all manufacturers for a specified account
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Name asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Manufacturer], required)
+
+## Manufacturer Create [/accounts/{accountId}/manufacturer]
+Create a new manufacturer
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+
+### POST
+
++ Request
+    + Attributes (Manufacturer Create)
+
++ Response 201 (application/json)
+    + Attributes (Manufacturer)
+
+## Manufacturer Detail [/accounts/{accountId}/manufacturers/{id}{?includeAudit}]
+Retrieve a single manufacturer for a specified account
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - ID of the manufacturer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Manufacturer)
+
+# Group Suppliers
+
+## Supplier Collection [/accounts/{accountId}/suppliers{?page,pagesize,orderby,q,includeAudit}]
+Retrieve all suppliers for a specified account
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Name asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Supplier], required)
+
+## Supplier Create [/accounts/{accountId}/suppliers]
+Create a new supplier
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+
+### POST
+
++ Request
+    + Attributes (Supplier Create)
+
++ Response 201 (application/json)
+    + Attributes (Supplier)
+
+## Supplier Detail [/accounts/{accountId}/suppliers/{id}{?includeAudit}]
+Retrieve a single supplier for a specified account
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - ID of the supplier
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Supplier)
+
+# Group Task Books
+
+## Task Book Collection [/accounts/{accountId}/taskbooks{?page,pagesize,orderby,q,ismaster,includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Title asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + ismaster: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Task Book], required)
+
+## Task Book Create [/accounts/{accountId}/taskbooks{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request
+    + Attributes (Task Book)
+
++ Response 201 (application/json)
+    + Attributes (Task Book)
+
+## Task Book Detail [/accounts/{accountId}/taskbooks/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - ID of the task book
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Task Book)
+
+### PUT
+
++ Request
+    + Attributes (Task Book)
+
++ Response 200 (application/json)
+    + Attributes (Task Book)
+
+### DELETE
+
++ Response 204
+
+## Task Summary Collection [/accounts/{accountId}/taskbooks/{taskBookId}/tasks{?page,pagesize,orderby,q,includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + taskBookId: 1 (number, required) - {INT} The ID of the taskBook in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Order asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Task Summary], required)
+
+## Task Summary Create [/accounts/{accountId}/taskbooks/{taskBookId}/tasks{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + taskBookId: 1 (number, required) - {INT} The ID of the taskBook in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request
+    + Attributes (Task Summary)
+
++ Response 201 (application/json)
+    + Attributes (Task Summary)
+
+## Task Summary Detail [/accounts/{accountId}/taskbooks/{taskBookId}/tasks/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + taskBookId: 1 (number, required) - {INT} The ID of the taskBook in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the task
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Task Summary)
+
+### PUT
+
++ Request
+    + Attributes (Task Summary)
+
++ Response 200 (application/json)
+    + Attributes (Task Summary)
+
+### DELETE
+
++ Response 204
+
+# Group Purpose Types
+
+## Purpose Types Collection [/accounts/{accountId}/purposeTypes{?page,pagesize,orderby}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: name asc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Purpose Type], required)
+
+## Purpose Type Detail [/accounts/{accountId}/purposeTypes/{id}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the purpose in the form of an integer
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Purpose Type)
+
+# Group Purposes
+
+## Purpose Collection [/accounts/{accountId}/purposes{?page,pagesize,orderby,q,isactive,includeAudit,purposeTypeId}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: value asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + isactive: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + purposeTypeId: 12 (number, optional) - Filter the list of purposes by the purpose type
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Purpose], required)
+
+### POST
+
++ Request
+    + Attributes (Purpose Create)
+
++ Response 201 (application/json)
+    + Attributes (Purpose)
+
+## Purpose Detail [/accounts/{accountId}/purposes/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the purpose in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Purpose)
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Purpose)
+
+### DELETE
+
++ Response 204
+
+# Group Trade
+
+## Trade Collection [/accounts/{accountId}/trades{?page,pagesize,orderby,q,isactive,includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + isactive: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Trade], required)
+
+## Trade Create [/accounts/{accountId}/trades{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
++ Request
+    + Attributes (Trade Create)
+
++ Response 201 (application/json)
+    + Attributes (Trade)
+
+## Trade Detail [/accounts/{accountId}/trades/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the trade in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Trade)
+
+### PUT
++ Request
+    + Attributes (Trade)
+
++ Response 200 (application/json)
+    + Attributes (Trade)
+
+### DELETE
+
++ Response 204
+
+# Group Failure Reasons
+
+## Failure Reason Collection [/accounts/{accountId}/failurereasons{?page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Failure Reason], required)
+
+# Group Departments
+
+## Department Collection [/accounts/{accountId}/departments{?page,pagesize,orderby,q,isActive,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Name asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: Printing (string, optional) - Filter the list by any custom query, when not set returns all.
+    + isActive: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Department], required)
+
+## Department Create [/accounts/{accountId}/departments{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
++ Request
+    + Attributes (Department Create)
+
++ Response 201 (application/json)
+    + Attributes (Department)
+
+## Department Detail [/accounts/{accountId}/departments/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 10 (required, number) - {INT} ID of the department in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Department)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Department)
+
++ Response 200 (application/json)
+    + Attributes (Department)
+
+# Group Projects
+
+## Project Collection [/accounts/{accountId}/projects{?page,pagesize,orderby,q,isActive,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Name asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: Gymnasium (string, optional) - Filter the list by any custom query, when not set returns all.
+    + isActive: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Project], required)
+
+## Project Create [/accounts/{accountId}/projects{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
++ Request
+    + Attributes (Project Create)
+
++ Response 201 (application/json)
+    + Attributes (Project)
+
+## Project Detail [/accounts/{accountId}/projects/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 10 (required, number) - {INT} ID of the project in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Project)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Project)
+
++ Response 200 (application/json)
+    + Attributes (Project)
+
+# Group Labor Hour Types
+
+## Labor Hour Types Collection [/accounts/{accountId}/laborhourtypes{?page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Labor Hour Type], required)
+
+### POST
+
++ Response 201 (application/json)
+    + Attributes (Labor Hour Type)
+
+## Labor Hour Types Detail [/accounts/{accountId}/laborhourtypes/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 1 (required, number) - {LONG} The ID of the labor type
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Labor Hour Type)
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Labor Hour Type)
+
+# Group Work Types
+
+## Work Type Collection [/accounts/{accountId}/worktypes{?page,pagesize,orderby,q,isactive,parentid,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - Filter the list by any custom query, when not set returns all.
+    + isactive: true (boolean, optional) - Filter the list by active or inactive items, when not set returns all.
+    + parentid: 3 (number, optional) - {INT} Filter the list to get all children of a parent, when not set returns all.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Type], required)
+
+### POST
+
++ Response 201 (application/json)
+    + Attributes (Work Type Create)
+
+## Work Type Detail [/accounts/{accountId}/worktypes/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the work type in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Type)
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Work Type)
+
+### DELETE
+
++ Response 204
+
+# Group Work Orders
+
+## Work Order Collection [/accounts/{accountId}/workorders{?page,pagesize,orderby,q,actiontaken,assignees,completiondatefrom,completiondateto,createdby,displayid,priority,purpose,project,requestdatefrom,requestdateto,requestedby,status,worktype,businessasset,pmschedule,includedescendants,ids,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q (string, optional) - A free form filter mechanism.
+    + includeDisplayIds: true (boolean, optional) - If true, the `q` filter will also attempt to search for a work order with a display ID matching what is provided for `q`
+    + actiontaken: Fixed the chair (string, optional) - Filter by action taken text.
+    + assignees: 1 (number, optional) - {ARRAY} {INT} Filter by assignees.
+    + completiondatefrom: `2015-01-01T00:00:00.000Z` (string, optional) - Filter by completion date, starting from.
+    + completiondateto: `2016-01-01T00:00:00.000Z` (string, optional) - Filter by completion date, until.
+    + createdby: 1 (number, optional) -  {INT} Filter by the user who created the work order.
+    + displayid: WO123 (string, optional) - Filter by the display ID of the work order.
+    + priority: Low (enum[string], optional) - Filter by the priority of work orders.
+        + Members
+            + Low (string)
+            + Medium (string)
+            + High (string)
+            + Emergency (string)
+    + purpose: 1 (number, optional) - {ARRAY} {INT} Filter by the purpose of work orders.
+    + project: 1 (number, optional) - {ARRAY} {INT} Filter by the project assigned to the work order.
+    + requestdatefrom: `2015-01-01T00:00:00.000Z` (string, optional) - Filter by request date, starting from.
+    + requestdateto: `2016-01-01T00:00:00.000Z` (string, optional) - Filter by the request date, until.
+    + requestedby: 1 (number, optional) - {ARRAY} {INT} Filter by the work order requester.
+    + status: NewRequest (enum[string], optional) - Filter by the work order status.  Acceptable values: NewRequest, WorkInProgress, Complete, Void.
+        + Members
+            + NewRequest (string)
+            + WorkInProgress (string)
+            + Complete (string)
+            + Void (string)
+            + OnHold (string)
+    + worktype: 1 (number, optional) - {ARRAY} {INT} Filter by the work type assigned to the work order.
+    + businessasset: 1 (number, optional) - {ARRAY} {LONG} Filter by the business asset assigned to the work order.
+    + pmschedule: 1 (number, optional) - {ARRAY} {LONG} Filter by the PmSchedule associated with the work order.
+    + includedescendants: false (boolean, optional) - Flag to include workorders assigned to descendants of the specified business assets.
+    + ids: 1 (number, optional) - {ARRAY} {INT} Filter by work order IDs
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order], required)
+
+## Work Order Create [/accounts/{accountId}/workorders{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request
+    + Attributes (Work Order)
++ Response 201 (application/json)
+    + Attributes (Work Order)
+
+
+## Work Order Detail [/accounts/{accountId}/workorders/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Order)
+
+### PUT
+
++ Response 200 (application/json)
+
+    + Attributes (Work Order)
+
+### DELETE
+
++ Response 204
+
+## Work Order Export [/accounts/{accountId}/workorders/{id}/ascsv]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 1 (required, number) - {INT} The ID of the workorder
+
+### As CSV [GET]
+
++ Response 200 (text/csv)
+
+## Labor Transaction Collection [/accounts/{accountId}/workorders/{workOrderId}/transactions{?page,pagesize,orderby,includeAudit,updatedDateTimeFrom,updatedDateTimeTo}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order Labor Transaction], required)
+
+### POST
+
++ Request
+    + Attributes (Work Order Labor Transaction Create)
+
++ Response 201 (application/json)
+    + Attributes (Work Order Labor Transaction)
+
+## Purchase Transaction Collection [/accounts/{accountId}/workorders/{workOrderId}/transactions{?page,pagesize,orderby,updatedDateTimeFrom,updatedDateTimeTo}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order Purchase Transaction], required)
+
+### POST
+
++ Request
+    + Attributes (Work Order Purchase Transaction Create)
+
++ Response 201 (application/json)
+    + Attributes (Work Order Purchase Transaction)
+
+## Labor Transaction Detail [/accounts/{accountId}/workorders/{workOrderId}/transactions/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the transaction in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Order Labor Transaction)
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Work Order Labor Transaction)
+
+### DELETE
+
++ Response 204
+
+## Purchase Transaction Detail [/accounts/{accountId}/workorders/{workOrderId}/transactions/{id}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the transaction in the form of an integer
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Order Purchase Transaction)
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Work Order Purchase Transaction)
+
+### DELETE
+
++ Response 204
+
+## Service Transaction Collection [/accounts/{accountId}/workorders/{workOrderId}/transactions{?page,pagesize,orderby,includeAudit,updatedDateTimeFrom,updatedDateTimeTo}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order Service Transaction], required)
+
+### POST
+
++ Request
+    + Attributes (Work Order Service Transaction Create)
+
++ Response 201 (application/json)
+    + Attributes (Work Order Service Transaction)
+
+## Service Transaction Detail [/accounts/{accountId}/workorders/{workOrderId}/transactions/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the transaction in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Order Service Transaction)
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Work Order Service Transaction)
+
+### DELETE
+
++ Response 204
+
+## Attachment Collection [/accounts/{accountId}/workorders/{workOrderId}/attachments{?page,pagesize,orderby,includeAudit,updatedDateTimeFrom,updatedDateTimeTo}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order Attachment], required)
+
+### POST
+
++ Request
+    + Attributes (Attachment)
+
++ Response 201 (application/json)
+    + Attributes (Work Order Attachment)
+
+## Attachment Detail [/accounts/{accountId}/workorders/{workOrderId}/attachments/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the attachment in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Order Attachment)
+
+### DELETE
+
++ Response 204
+
+## Work Order Task Collection [/accounts/{accountId}/workorders/{workOrderId}/tasks{?page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order Task], required)
+
+## Work Order Task Create [/accounts/{accountId}/workorders/{workOrderId}/tasks{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request (application/json)
+    + Attributes (Work Order Task)
+
++ Response 201 (application/json)
+    + Attributes (Work Order Task)
+
+## Work Order Task Detail [/accounts/{accountId}/workorders/{workOrderId}/tasks/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + workOrderId: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the attachment in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Work Order Task)
+
+# Group Work Order Templates
+
+## Work Order Template Collection [/accounts/{accountId}/workordertemplates{?page,pagesize,orderby,purpose,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Id asc (string, optional) - A string describing the ordering to perform on the collection.
+    + purpose: 1 (number, optional) - {INT} The ID of a purpose to filter the collection
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Work Order Template], required)
+
+## Work Order Template Create [/accounts/{accountId}/workordertemplates{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request (application/json)
+    + Attributes (Work Order Template Create)
+
++ Response 201 (application/json)
+    + Attributes (Work Order Template)
+
+## Work Order Template Detail [/accounts/{accountId}/workordertemplates/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the work order in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Work Order Template)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Work Order Template)
+
++ Response 200 (application/json)
+    + Attributes (Work Order)
+
+### DELETE
+
++ Response 204
+
+# Group Order
+
+## Order Collection [/accounts/{accountId}/orders{?supplierName,orderNumber,page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (number, required) - {INT} ID of the account in the form of an integer
+    + supplierName: `ACME Inc.` (string, optional) - {STRING} Name of the supplier in the form of a string
+    + orderNumber: `12345abcde` (string, optional) - {STRING} Supplier order number in the form of a string
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby:  OrderNumber asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Order])
+
+## Order Create [/accounts/{accountId}/orders]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+
+### POST
+
++ Request
+  + Attributes (Order)
++ Response 201 (application/json)
+    + Attributes (Order)
+
+## Order Update [/accounts/{accountId}/orders/{orderId}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + orderId: 1 (required, number) - {INT} ID of the order in the form of an integer
+
+### PUT
+
++ Request
+  + Attributes (Order)
++ Response 200 (application/json)
+    + Attributes (Order)
+
+# Group Web Link Types
+
+## Web Link Types Collection [/accounts/{accountId}/weblinktypes{?q,page,pagesize,orderby}]
+
++ Parameters
+    + accountId: 1 (number, required) - {INT} ID of the account in the form of an integer
+    + q: `workorder` (string, optional) - Description of the type of the object
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby:  OrderNumber asc (string, optional) - A string describing the ordering to perform on the collection.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Web Link Type])
+
+## Web Link Type Detail [/accounts/{accountId}/weblinktypes/{id}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 1 (required, number) - {INT} ID of the web link type
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Web Link Type)
+
+# Group Web Links
+
+## Web Links Collection [/accounts/{accountId}/weblinks{?objectId,objectTypeId,page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (number, required) - {INT} ID of the account in the form of an integer
+    + objectId: 1 (number, optional) - {INT} ID of the object with which the url is associated
+    + objectTypeId: 1 (number, optional) - {INT} ID of the type of the object with which the url is associated
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby:  OrderNumber asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Web Link Response])
+
+## Web Links Create [/accounts/{accountId}/weblinks]
+
++ Parameters
+    + accountId: 1 (number, required) - {INT} ID of the account in the form of an integer
+
+### POST
+
++ Request
+  + Attributes (Web Link Create)
+
++ Response 201 (application/json)
+    + Attributes (Web Link Response)
+
+## Web Link Detail [/accounts/{accountId}/weblinks/{id}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 1 (required, number) - {INT} ID of the web link
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Web Link Response)
+
+### PUT
+
++ Request
+  + Attributes (Web Link)
++ Response 200 (application/json)
+    + Attributes (Web Link Response)
+
+### DELETE
+
++ Response 204
+
+## Metadata Collection [/accounts/{accountId}/weblinks/metadata{?url}]
+
++ Parameters
+    + accountId : 1 (required, number) - {INT} ID of the account in the form of an integer
+    + url : `http://www.usatoday.com` (required, string) - The url of the external link.
+
+### GET
++ Response 200 (application/json)
+    + Attributes (Metadata)
+
+# Group Floor Plans
+
+## Floor Plan Collection [/accounts/{accountId}/floorplans{?page,pagesize,orderby,includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: AncestorIdPath asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Floor Plan], required)
+
+### POST
+
++ Request
+    + Attributes (Floor Plan Create)
+
++ Response 201 (application/json)
+    + Attributes (Floor Plan)
+
+## Floor Plan Detail [/accounts/{accountId}/floorplans/{id}{?includeAudit}]
+
++ Parameters
+    + accountId: 1 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 10 (required, number) - {INT} ID of the floor plan in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Floor Plan)
+
+# Data Structures
+
+## System Information (object)
+Represents information regarding the API being called.
+
+### Properties
++ `application`: `Dude Unified Api` (string, required) - The name of the application.
++ `version` : `1.0.0.0` (string, required) - The assembly version.
++ `apiVersion` : `1.0.0.0` (string, required) - The API version.
++ `vitals` (Heartbeat, required) - The state of the system dependencies.
++ `links` (array[System Links], required) - The API routes.
+
+## System Links (object)
+Represents the endpoints available from the API.
+
+### Properties
++ `endpoint` : `WorkOrder` (string, required) - The name of the endpoint.
++ `action` : `Get` (string, required) - The REST action.
++ `route` : `/accounts/{accountId}/workorders` (string, required) - The route to the endpoint.
+
+## Base Collection Response (object)
+Represents a paged collection result.
+
+### Properties
++ `page`: 1 (number, required) - {INT} The current page provided in the response data.
++ `pageSize`: 1000 (number, required) - {INT} The page size returned in the response data.
++ `dataSize`: 1000 (number, required) - {INT} The total records returned in the response.
++ `total`: 2000 (number, required) - {INT} The total number of records available in the collection.
+
+## Base Audit Object (object)
+Represents standard audit properties available on an object.
+
+### Properties
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
+
+## Work Order Audit Object (object)
+Represents standard audit properties available on an object.
+
+### Properties
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
+
+## Base User Object (object)
+Represents a user with base properties.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the user.
++ `firstName`: John (string, required) - The first name of the user.
++ `lastName`: Smith (string, required) - The last name of the user.
++ `email`: john.smith@dudesolutions.io (string, required) - The email address of the user.
+
+## Base Client Object (object)
+Represents a client with base properties.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the API client.
+
+## Heartbeat (object)
+Represents the vital statistics for the API.
+
+### Properties
++ `applicationdbvitalCheck`: true (boolean, required) - Vital check to ensure the data store is online.
++ `cachevitalcheck`: true (boolean, required) - Vital check to ensure the cache store is online.
+
+## Business Asset Base (object)
+Represents a business asset with base properties.
+
+### Properties
++ `id`: 1 (number, required) - {LONG} The ID of the object
++ `name`: pump (string, optional) - The name of the asset
++ `description`: outside pump (string, optional) - The description of the asset
++ `isActive`: true (boolean, optional) - Indicates if the asset is active
++ `hasChildren`: true (boolean, optional) - Description
++ `notes`: Some notes would go here (string, optional) - Description
++ `isMetered`: true (boolean, optional) - Indicates if the asset has an attribute that is metered
+
+## Business Asset Create (object)
+Represents a business asset with its available properties on a POST request.
+
+### Properties
++ `name`: Main Government Campus (string, required) - The name of the asset
++ `description`: The big government campus (string, optional) - The description of the asset
++ `notes`: Some notes would go here (string, optional) - Notes about the asset
++ `isActive`: true (boolean, required) - Indicates if the asset is active
++ `parent` (Business Asset Base, optional) - Describes the parent asset
++ `businessAssetType` (Business Asset Type Update, required) - Describes the type of the asset.
++ `isWorkOrderAsset` (boolean, optional) - Indicates if the asset is for work orders.
++ `isInventoryStorageArea` (boolean, optional) - Indicates if the asset is for inventory purposes.
++ `businessAssetCategory` (Business Asset Category, required) - The business asset category associated with the business asset type.
+
+## Business Asset Update (Business Asset Create)
+Represents a business asset with its available properties on a PUT request.
+
+### Properties
++ `id`: 1 (number, required) - {LONG} The ID of the object
+
+## Business Asset (Business Asset Update)
+Represents a full business asset.
+
+### Properties
++ `businessAssetAttributeCount`: 4 (number, optional) - The number of attributes associated with this business asset
++ `attachmentCount`: 1 (number, optional) - {INT} A count of attachments associated with the asset.
++ `ancestorIdPath`: Sample (string, required) - Provides the ancestor IDs starting at root to the current parent node.
++ `ancestorNamePath`: Sample (string, required) - Description
++ `hasChildren`: true (boolean, required) - Description
+
+## Business Asset Lite (Business Asset Base)
+Represents a business asset with base properties plus additional properties
+
+### Properties
++ `AncestorIdPath`: /5/22/8 (string, required) - The ancestor id path
++ `AncestorNamePath`: |Site1|Area4|Building3 (string, optional) - The ancestor name path
+
+## Business Asset Attribute Create (object)
+Represents a business asset attribute with its available properties on a POST request.
+
+### Properties
++ `value`: 1200 (string, required) - The value of the asset attribute instance
++ `businessAssetAttributeType` (Business Asset Attribute Type, required) - The type of the asset attribute instance
++ `unitOfMeasure` (Unit Of Measure, required) - The unit of measure associated with the asset attribute instance
++ `isMetered`: true (boolean, required) - Indicates if the asset attribute instance is metered
+
+## Business Asset Attribute (Business Asset Attribute Create)
+Represents a full business asset attribute.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the asset attribute instance
+
+## Business Asset Attachment (Attachment)
+Represents a business asset attachment.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the business asset attachment.
+
+## Business Asset Type Create (object)
+Represents a business asset type with its available properties on a POST request.
+
+### Properties
++ `name`: Bridge (string, required) - The name of the asset type
++ `description`: A bridge (string, optional) - The description of the asset type
++ `businessAssetCategories` (array[Business Asset Category], required) - The business asset categories associated with the business asset type.
+
+## Business Asset Type Update (Business Asset Type Create)
+Represents a business asset type with its available properties on a PUT request.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the object
+
+## Business Asset Type (Business Asset Type Update)
+Represents a full business asset type.
+
+### Properties
++ `isDudeAssetType`: true (boolean, required) - Indicates if this is a common platform asset type
++ `businessAssetAttributeTypeCount`: 4 (number, required) - {INT} The number of attributes associated with this asset type
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
+
+## Business Asset Attribute Type (object)
+Represents a business asset attribute type.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the object
++ `key`: length (string, required) - The name of the attribute type
++ `valueType`: date (enum[string], required) -
+    + `date` - Represents a date/time
+    + `double` - Represents a floating point value
+    + `integer` - Represents a whole number
+    + `money` - Represents a floating point number greater than 0 and two decimal places
+    + `string` - Represents a series of characters
+    + `boolean` - Represents a true/false value
+    + `databound` - Represents an object
++ `isActive`: true (boolean, required) - Indicates if the attribute type is active
++ `fieldLength`: 125 (number, optional) - {INT} The number of characters allowed for the attribute
++ `quantity` (Quantity, required) - The quantity type
++ `businessAssetAttributeTypeCodes` (array[Business Asset Attribute Type Code], optional) - The type codes
++ `isMeterable`: false (boolean, required) - Indicates if the attribute type is meterable
+
+## Business Asset Attribute Type Code (object)
+Represents a business asset attribute type code as a key/value pair.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the object
++ `keyCode`: yes (string, required) - The string representation
++ `valueCode`: Yes Sir (string, required) - The display representation of the type code
+
+## Business Asset Category (Base Audit Object)
+A business asset category. Used to classify a business asset type and apply base business asset attribute types.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the category
++ `name`: Other (string, required) - The name of the category
++ `description`: Other (string, optional) - The description of the category
++ `businessAssetAttributeTypeCount`: 4 (number, optional) - The number of attribute types associated with this business asset category
+
+## Floor Plan Create (object)
+Represents a Floor Plan object
+
+### Properties
++ `fileId`: 1 (number, required) - {INT} The ID of the file record
++ `name`: 2nd Floor (string, required) - The name of the floor plan
++ `fileViewToken`: d2befebf-83f4-4b33-bc91-fc29845a4da4 (guid, required) - The file view token
++ `businessAsset`: building 1 (Business Asset Lite, required) - The business asset object which must include the id
+
+## Floor Plan (Floor Plan Create)
+Represents a Floor Plan object
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the floor plan
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
+
+## Calendar Event (object)
+Represents a Calendar Event object
+
+### Properties
++ `workOrderType`: Reactive (string, required) - The type of work order.
++ `pmScheduleId`: 1 (number, optional) - {LONG} The ID of the PM schedule.
++ `workOrderId`: 1 (number, optional) - {INT} The ID of the work order.
++ `displayId`: 1 (number, optional) - {INT} The display ID for the work order.
++ `priority`: Medium (Priority, required) - The priority of a work order.
++ `scheduledStartDate`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time that the work order is scheduled to start.
++ `scheduledEndDate`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time that the work order is scheduled to end.
++ `requestDate`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time that the work order is requested.
++ `eventDescription`: The chair is broken (string, optional) - Text that describes the work order.
++ `estimatedHours`: 2.5 (number, optional) - The estimated hours of work for the work order.
++ `purpose` (Purpose, optional) - The purpose assigned to the work order.
++ `assignees` (array[Base User Object], optional) - The users assigned to work on this work order.
++ `businessAsset` (Business Asset, optional) - The business asset assigned to the work order.
++ `workType` (Work Type, optional) - The work type assigned to the work order.
+
+## Quantity (object)
+Represents a basic quantity type.
+
+### Properties
++ `id`: 11 (number, required) - {INT} The ID of the quantity.
++ `quantity`: length (string, required) - The name of the quantity type.
++ `hasUnitOfIssue`: true (boolean, required) - Indicates if this has units of measure which can be used as units of issue.
+
+## Unit Of Measure (object)
+Represents the units of measure and associated measurement system.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the unit of measure.
++ `unitKey`: inch (string, required) - The unit of measurement as a string.
++ `measurementSystem`: 1 (number, optional) - {INT} - The measurement system this unit belongs to.
++ `isUnitOfIssue`: true (boolean, required) - Indicates if this is a unit of issue.
++ `conversionFactor`: 1 (number, optional) - {INT} - Multiplication factor to convert from the lowest unit of measure for the quantity type to the given unit of measure
+
+## Manufacturer Create (object)
+Represents a manufacturer object with its available properties on a POST request.
+
+### Properties
++ `name`: Ford (string, required) - The name of the manufacturer.
+
+## Manufacturer (Manufacturer Create)
+Represents a full manufacturer.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the manufacturer.
++ `isDudeManufacturer`: true (boolean) - Indicates if this is a common platform manufacturer.
+
+## Supplier Create (object)
+Represents a supplier object with its available properties on a POST request.
+
+### Properties
++ 'name': Ford Dealership (string, required) - The name of the supplier
+
+## Supplier (Supplier Create)
+Represents a full supplier.
+
+### Properties
++ 'id': 1 (number, required) - {INT} The ID of the supplier.
++ 'isDudeSupplier': true (boolean) - Indicates if this is a common platform supplier.
+
+## Purpose Type (object)
+Represents a purpose type object
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the purpose type.
++ `name`: Preventive Maintenance (string, required) - The name of the purpose type.
+
+## Purpose Create (Base Audit Object)
+Represents a purpose object with its available properties on a POST request.
+
+### Properties
++ `value`: General Maintenance (string, required) - The description of the purpose.
++ `isActive`: true (boolean, required) - Indicates if the purpose is active.
++ `purposeType` (Purpose Type, required) - Indicates the type of the purpose.
+
+## Purpose (Purpose Create)
+Represents a full purpose object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the purpose.
+
+## Trade Create (object)
+Represents the Trade create object.
+
+### Properties
++ `name`: Electrician (string, required) - The name of the trade.
++ `isActive`: true (boolean, required) - Indicates if the trade is active.
+
+## Trade (Base Audit Object)
+Represents the trade object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the purpose.
++ `name`: Electrician (string, required) - The name of the trade.
++ `isActive`: true (boolean, required) - Indicates if the trade is active.
+
+## Department Create (Base Audit Object)
+Represents a department object with its available properties on a POST request.
+
+### Properties
++ `name`: Printing Office (string, required) - The description of the department.
++ `isActive`: true (boolean, required) - Indicates if the department is active.
+
+## Department (Department Create)
+Represents a full department object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the department.
+
+## Project Create (Base Audit Object)
+Represents a project object with its available properties on a POST request.
+
+### Properties
++ `name`: Gymnasium (string, required) - The name of the project.
++ `description`: The 2017 Gym renovation project (string, optional) - The description of the project.
++ `notes`: This tracks only the internal employee work on the gym renovation (string, optional) - Additional notes for the project.
++ `startDate`: `2017-02-01T00:00:00.123Z` (string, optional) - The starting date for the project.
++ `endDate`: `2017-05-31T00:00:00.123Z` (string, optional) - The ending date for the project.
++ `budgetedAmount`: 120500.89 (number, optional) - The budgeted amount for the project.
++ `isActive`: true (boolean, required) - Indicates if the project is active.
+
+## Project Details (Project Create)
+Represents a project object with additional detail properties.
++ `workOrders`: (Work Order Summary, optional) - Counts and total costs of the work orders associated with the project.
+
+## Project (Project Details)
+Represents a full project object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the project.
+
+## Work Order Summary (object)
+Represents the counts and total costs of the work order
+
+### Properties
++ `workOrderCount`: 1 (number, optional) - {INT} The number of work orders.
++ `totalCost`: `1.40' (Cost, optional) - The aggregated costs of the work orders.
+
+## Cost (object)
+Represents costs.
+
+### Properties
++ `purchase`: 175.00 (number, optional) - The purchase cost.
++ `labor`: 175.00 (number, optional) - The labor cost.
++ `total`: 175.00 (number, optional) - The sum of all costs.
+
+## Labor Hour Type (Base Audit Object)
+Represents a labor hour type object.
+
+### Properties
++ `id`: 1 (number, required) - {LONG} The ID of the labor hour type.
++ `type`: Regular (string, required) - The name of the labor type.
++ `multiplier`: 1.0 (number, required) - The multiplier associated with the labor type.
+
+## Work Type Create (Base Audit Object)
+Represents a work type object with its available properties on a POST request.
+
+### Properties
++ `name`: Environmental (string, required) - The description of the work type.
++ `isActive`: true (boolean, required) - Indicates if the work type is active.
++ `parent` (Work Type, required) - The parent record for this work type.
+
+## Work Type (Work Type Create)
+Represents a work type object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the work type.
++ `childCount`: 0 (number, required) - Indicates how many children the current work type has.
+
+## Work Order Location (object)
+Represents a work order location object.
+
+### Properties
++ `latitude`: 35.729235 (number, required) - The latitude of the location.
++ `longitude`: `-78.799214` (number, required) - The longitude of the location.
++ `streetAddress`: 11000 Regency Parkway (string, required) - The primary street address of the location.
++ `streetAddressLine2`: Suite 110 (string, required) - The secondary street address of the location.
++ `city`: Cary (string, required) - The city of the location.
++ `region`: North Carolina (string, required) - The primary region of the location.
++ `postalCode`: 27518 (string, required) - The postal code of the location.
++ `country`: USA (string, required) - The country of the location.
++ `latLongMatchesAddress`: true (boolean, required) - Indicates if the location address matches the latitude and longitude coordinates.
+
+## Work Order (Work Order Audit Object)
+Represents the Work Order Object
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique identifier of the work order.
++ `workOrderTemplate` (Work Order Template, optional) - the work order template that this work order was generated from, if applicable
++ `pmSchedule` (PmSchedule Reference, optional) - the PM Schedule that defined when this work order was generated
++ `displayId`: WO100 (string, required) - The display ID for the work order.
++ `description`: The chair is broken; it has a broken right front leg. (string, optional) - Text that describes the work order in detail.
++ `summary`: The chair is broken (string, optional) - Text that summarizes the work order.
++ `status`: NewRequest (string, required) - The status of a work order.  Acceptable values: NewRequest, WorkInProgress, Complete, Void.
++ `priority`: Low (Priority, required) - The priority of a work order.
++ `requestDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The requested date and time for the work order.
++ `completionDateTime`:  `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time the work order was completed.
++ `actionTaken`: I replaced the bolt (string, optional) - Text that describes what was done to resolve the reported issue.
++ `attachmentCount`: 1 (number, optional) - {INT} A count of attachments associated with the work order.
++ `requestedBy` (Base User Object, required) - The user who requested the work order.
++ `purpose` (Purpose, optional) - The purpose assigned to the work order.
++ `project` (Project, optional) - The project asscociated with this work order.
++ `workType` (Work Type, optional) - The work type assigned to the work order.
++ `businessAsset` (Business Asset, optional) - The business asset assigned to the work order.
++ `locationDescription`: 221B (string, optional) - The extra description about where the work order is taking place.
++ `assignees` (array[Base User Object], optional) - The users assigned to work on this work order.
++ `location` (Work Order Location, optional) - The location associated with this work order.
++ `scheduledStartDate`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time that the work order is scheduled to start.
++ `dueDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time that the work order is expected to be completed.
++ `downtimeTracking` (Downtime Tracking, optional) - The downtime tracking assigned to the work order.
++ `trade` (Trade, optional) - The trade assigned to the work order.
++ `estimatedCost`: 10.50 (number, optional) - The estimated cost to complete the work order.
++ `estimatedHours`: 1.5 (number, optional) - The estimated number of hours to complete the work order.
++ `extraData`: {extraProperty: 'value'} (object, optional) - Additional data used for various integrations.
+
+## Work Order Attachment (Attachment)
+Represents a work order attachment object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the work order attachment.
+
+## Attachment (Base Audit Object)
+Represents an attachment.
+
+### Properties
++ `name`: My File (string, required) - The display name for the attachment.
++ `fileApiId`: 123 (number, required) - {INT} The File Service ID for the attachment.
++ `fileApiViewToken`: abcd12345 (string, required) - The File Service Token to retrieve the attachment.
+
+## Work Order Labor Transaction Create (object)
+Represents a labor transaction with its available properties on a POST request.
+
+### Properties
++ `description`: The technician did work (string, required) - A short description of the transaction.
++ `transactionDate`: `2015-01-01T01:01:01.123Z` (string, required) - The date and time the transaction occurred.
++ `typeAttributes` (Labor Transaction Type, required) - The details of the transaction.
+
+## Work Order Labor Transaction (Work Order Labor Transaction Create)
+Represents a labor transaction object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the work order transaction.
+
+## Work Order Service Transaction Create (object)
+Represents a service transaction with its available properties on a POST request.
+
+### Properties
++ `description`: The technician did work (string, required) - A short description of the transaction.
++ `transactionDate`: `2015-01-01T01:01:01.123Z` (string, required) - The date and time the transaction occurred.
++ `typeAttributes` (Service Transaction Type, required) - The details of the transaction.
+
+## Work Order Service Transaction (Work Order Service Transaction Create)
+Represents a service transaction object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the work order transaction.
+
+## Work Order Purchase Transaction Create (object)
+Represents a work order purchase transaction with its available properties on a POST request.
+
+### Properties
++ `description`: The technician did work (string, required) - A short description of the transaction.
++ `transactionDate`: `2015-01-01T01:01:01.123Z` (string, required) - The date and time the transaction occurred.
++ `typeAttributes` (Purchase Transaction Type, required) - The details of the transaction.
+
+## Work Order Purchase Transaction (Work Order Purchase Transaction Create)
+Represents a work order purchase transaction.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the work order transaction.
+
+## Transaction Type (object)
+Represents a transaction type object.
+
+### Properties
++ `cost`: 175.00 (number, optional) - The cost for this type of transaction.
++ `user` (Base User Object, required) - Information about the user who is associated with the transaction.
+
+## Labor Transaction Type (Transaction Type)
+Represents a labor transaction type.
+
+### Properties
++ `type`: labor (string, required) - The type of transaction.
++ `laborType`: Regular (string, required) - The labor type of the transaction.
++ `hours`: 5 (number, required) - The number of hours in the labor transaction.
++ `rate`: 35 (number, optional) - The rate for this user.
++ `multiplier`: 1 (number, optional) - The multiplier for this transaction.
+
+## Purchase Transaction Type (Transaction Type)
+Represents a purchase transaction type.
+
+### Properties
++ `type`: purchase (string, required) - The type of transaction.
++ `purchaseOrder`: 100ABC (string, optional) - The purchase order of the purchase transaction.
++ `quantity`: 35.00 (number, required) - The amount of items purchased for this transaction.
++ `unitCost`: 5 (number, required) - The unit cost for this purchase transaction.
++ `supplierName`: Grainger (string, optional) - The supplier of this purchase transaction.
+
+## Service Transaction Type (Transaction Type)
+Represents a service transaction type.
+
+### Properties
++ `type`: service (string, required) - The type of transaction.
++ `serviceType`:  Contract (Service Type, required) - The type of service.
++ `purchaseOrder`: 100ABC (string, optional) - The purchase order of the service transaction.
++ `supplierName`: Lowes (string, optional) - The supplier of this service transaction.
+
+## Work Order Template Create (object)
+The object that represents the work order template create
+
+### Properties
++ `description`: The chair is broken (string, optional) - Text that describes the work order.
++ `priority`: Low (Priority, required) - The priority of a work order.
++ `purpose` (Purpose, optional) - The purpose assigned to the work order.
++ `workType` (Work Type, optional) - The work type assigned to the work order.
++ `location` (Work Order Location, optional) - The location associated with this work order.
++ `dueDateOffset`: 1 (number, optional) - {INT} The number of days out to set the dueDateTime. 1 = today, 2 = tomorrow, etc.
++ `trade` (Trade, optional) - The trade assigned to the work order.
++ `estimatedCost`: 10.50 (number, optional) - The estimated cost to complete the associated work order.
++ `estimatedHours`: 1.5 (number, optional) - The estimated number of hours to complete the associated work order.
++ `taskBookId`: 1 (number, optional) - {INT} The integer id associated with the task book for this schedule
+
+## Work Order Template (Work Order Template Create)
+Represents a work order template.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique identifier of the work order order template.
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
+
+## Recurrence Pattern (object)
+Represents a recurrence pattern.
+
+### Properties
++ `time`: `03:00:00` (string, optional) - The time of the recurrence local to the account's timezone.
++ `dayOfMonth`: 24 (number, optional) - {INT} The day of the month that applies to the recurrence
++ `daysOfWeek` (array[number], optional) - {INT} The days of week that the recurrence applies to
++ `every`: 2 (number, optional) - {INT} How often it repeats
++ `month`: 12 (number, optional) - {INT} The month that the pattern recurs
++ `period`: `Day` (string, optional) - The period
++ `ordinal`: `1` (string, optional) - The integer value relating to an ordinal number (eg: 1 for 1st)
++ `startDateTime`: "2015-10-01T00:00:00Z" (string, optional) - {DATETIME} The date/time that the recurrence pattern starts in UTC.
++ `endDateTime`: "2016-10-01T00:00:00Z" (string, optional) - {DATETIME} The date/time that the recurrence pattern terminates in UTC.
++ `targetDate`: "2016-10-01T00:00:00Z" (string, optional) - {DATETIME} The target generation date for the recurrence pattern in UTC.
++ `cronex`: "0 0 12 * * ?" (string, optional) - The cron expression. This is a system generated expression based on the recurrence pattern.
+
+## PmSchedule Reference (object)
++ `id`: 1 (number, required) - {LONG} The ID for the schedule object
+
+## Base PmSchedule (object)
+Represents a PM Schedule with its most basic properties.
+
+### Properties
++ `workOrderTemplateId`: 1 (number, required) - {INT} The integer id associated with the work order template for this schedule
++ `recurrencePattern` (Recurrence Pattern, required) - The recurrence pattern
++ `meterInterval` (number, optional) - The meter interval for floating and mixed schedule types (ex: 3000 miles)
++ `isActive`: true (boolean, required) - Boolean value to indicate whether the schedule will continue to generate based on its recurrence pattern
++ `assignees` (array[Base User Object], optional) - The users assigned to the work orders generated from this PmSchedule
++ `businessAssets` (array[PmSchedule Business Asset], required) - The business assets on the pm schedule.
++ `scheduleType` : `Fixed` (PM Schedule Type, required) - The type of schedule.
+
+## PmSchedule (Base PmSchedule)
+Represents a full PM Schedule object.
+
+### Properties
++ `id`: 1 (number, required) - {LONG} the ID for the schedule object
++ `title`: `Pm Schedule` (string) - the title for the schedule object
++ `nextRunDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The next date and time the schedule recurrence pattern will be executed in UTC.
++ `lastRunDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The last date and time the schedule recurrence pattern was executed in UTC.
++ `finalRunDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The last date and time the schedule recurrence pattern will be executed in UTC.
++ `workOrderCount`: 1 (number, optional) - The number of work orders generated by this schedule.
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, optional) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, optional) - Information about the client who last modified the record.
+
+## Update PmSchedule Run Dates (object)
+Represents the object required to update PmSchedule Run Dates.
+
+### Properties
++ `id`: 1 (number, required) - {LONG} The ID for the object
++ `nextRunDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The next date and time the schedule recurrence pattern will be executed in UTC.
++ `lastRunDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The last date and time the schedule recurrence pattern was executed in UTC.
++ `finalRunDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The last date and time the schedule recurrence pattern will be executed in UTC.
+
+## PmSchedule Business Asset (Business Asset Base)
+Represents a Business Asset associated with a PmSchedule
+
+### Properties
++ `hasOpenWorkOrders`: true (boolean, optional) - Indicates whether the asset has open work orders associated with this schedule.
+
+## Task Book Create (Base Audit Object)
+Represents a task book with its available properties on a POST request.
+
+### Properties
++ `title`: Oil Change (string, optional) - The title of the task book.
++ `isMaster`: true (boolean, required) - Indicates if the task book is a master template.
+
+## Task Book (Task Book Create)
+Represents a task book.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the task book.
+
+## Task Summary Create (Base Audit Object)
+Represents a task summary with its available properties on a POST request.
+
+### Properties
++ `title`: Drain oil (string, required) - The title of the task.
++ `procedure`: Steps to complete this task (string, optional) - The detailed instructions for how to complete the task.
++ `order` : 1 (number, required) - {INT} The order in which the task should be completed.
+
+## Task Summary (Task Summary Create)
+Represents a task summary.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the task.
+
+## Downtime Tracking (Base Audit Object)
+Represents a downtime tracking object.
+
+### Properties
++ `duration`: 850000000 (number, optional) - The downtime milliseconds recorded.
++ `cost`: 1028.50 (number, optional) - The entered cost for this workorder's downtime.
++ `failureReason` (Failure Reason, optional) - The failure reason assigned to this workorder's downtime.
+
+## Failure Reason (Base Audit Object)
+Represents a failure reason object.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the failure reason.
++ `name`: Accidental Damage (string, required) - The name of the failure reason.
++ `isActive`: true (boolean, required) - Indicates if the failure reason is active.
+
+## Priority (enum)
++ Low (string)
++ Medium (string)
++ High (string)
++ Emergency (string)
+
+## Order Status (enum)
++ Approved (string)
++ Canceled (string)
++ Closed (string)
++ Denied (string)
++ Fulfillment (string)
++ New (string)
++ PendingApproval (string)
++ Received (string)
++ ReturnedToSubmitter (string)
++ Shipped (string)
+
+## Order Line Item Detail (object)
+Represents an order line item detail.
+
+### Properties
++ `title`: `ABCVendorInc Item #3EB46` (string, required) - The title of the order line item.
++ `description`: `Paper Towel Roll, enMotion, 800 ft., PK6` (string, required) - The description of the order line item.
++ `brandName`: `enMotion` (string, optional) - The brand name of the order line item.
++ `manufacturer`: `Georgia-Pacific` (string, optional) - The manufacturer of the order line item.
++ `universalProductCode`: `123456789012` (string, optional) - The universal product code of the order line item.
++ `stockKeepingUnit`: `123456` (string, optional) - The stock keeping code of the order line item.
++ `itemLink`: `http://www.abcvendorinc.com/product/GEORGIA-PACIFIC-Paper-Towel-Roll-3EB46` (string, optional) - The link to the order line item.
+
+## Order Line (object)
+Represents an order line.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID for the object
++ `orderLineNumber`: 1 (number, optional) - {INT} The line number for the order line item
++ `workOrderId`: 1 (number, optional) - {INT} The ID for the work order.
++ `quantity`: 1 (number, required) - {INT} The quantity of the object.
++ `purchaseOrderNumber`: `12345ABCD` (string, optional) - The purchase order number assigned to the order line item.
++ `quantityUnit`: `EA` (string, optional) - The quantity unit of the order line item.
++ `unitPrice` (Currency, optional) - The unit price of the order line item.
++ `taxCost` (Currency, optional) - The tax cost of the order line item.
++ `shippingCost` (Currency, optional) - The shipping cost of the order line item.
++ `itemDetail` (Order Line Item Detail, required) - The item details of the order line item.
+
+## Order (Base Audit Object)
+Represents an order.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID for the schedule object.
++ `orderStatus`: `Approved` (Order Status, required) - The order status assigned to the order (Approved | Canceled | Closed | Denied | Fulfillment | New | PendingApproval | Received | ReturnedToSubmitter | Shipped).
++ `supplierName`: `ABCVendorInc.` (string,required) - The supplier name assigned to the order.
++ `supplierOrderNumber`: `12345ABCD` (string, required) - The supplier order number assigned to the order.
++ `supplierOrderLink`: `https://abcvendorinc.com/orders/12345ABCD` (string, optional) - The supplier order link assigned to the order.
++ `supplierInvoiceNumber`: `12345ABCD` (string, optional) - The supplier invoice number to the order.
++ `supplierOrderLastUpdatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The last date and time the supplier order was last updated.
++ `supplierOrderCreatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time the supplier order was created.
++ `purchaseOrderNumber` : `12345ABCD` (string, optional) - The purchase order number assigned to the order.
++ `orderCreatedByUserId` : 12345 (number, optional) - {INT} The ID for the user that created the order.
++ `orderSubTotal` (Currency, optional) - The sub total of the order.
++ `orderTaxTotal` (Currency, optional) - The tax total of the order.
++ `orderShippingTotal` (Currency, optional) - The shipping total of the order.
++ `orderGrandTotal` (Currency, optional) - The grand total of the order.
++ `orderLines` (array[Order Line], required) - The line items on the order.
+
+## Currency (object)
+Represents a currency object.
+
+### Properties
++ `value` : 22.10 (number, required) - The currency value.
++ `unit` : `USD` (string, required) - The ISO 4217 currency code.
+
+## Work Order Task Create (Base Audit Object)
+Represents a work order task with its available properties on a POST request.
+
+### Properties
++ `title`: `Drain Oil` (string, required) - The title of the task.
++ `procedure`: `Steps to complete this task` (string, optional) - The detailed instructions for how to complete the task.
++ `order` : 1 (number, required) - {INT} The order in which the task should be completed.
++ `notes` : `Drained 1L of oil` (string, optional) - The notes for the task.
++ `completedDateTime` : `2015-01-01T12:00:00.123Z` (string, optional) - {DATETIME} The date and time the task was completed.
++ `completedByUser` (Base User Object, optional) - The ID for the user that completed the task.
++ `status` : `Complete` (Work Order Task Status, required) - The state or status of the task.
+
+## Work Order Task (Work Order Task Create)
+Represents a full work order task.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the task.
+
+## PMProjection Create (object)
+Represents a shell of what a PM generated work order will look like at a point in time.  It provides the dates it will generate as well as details about the schedule and asset that it will associated with.
+
+### Properties
++ `dueDateTime`: `2015-01-01T12:00:00.123Z` (string, required) - {DATETIME} An optional ISO Date string to represent when the generated work order would be due to be completed.
++ `scheduledStartDate`: `2015-01-01T12:00:00.123Z` (string, required) - {DATETIME} An optional ISO Date string to represent the date when the work is to start for the work order to be generated.
++ `workOrderTemplate` (Work Order Template, required) - A required reference to the workorder template that will be associated to the generated work order
++ `businessAsset` (Business Asset Base, optional) - A reference to the Business Asset that will be associated with the generated work order.
+
+## Work Order Task Status (enum)
++ Incomplete (string)
++ Not Applicable (string)
++ Complete (string)
+
+## PMProjection (PMProjection Create)
+Represents a shell of what a PM generated work order will look like at a point in time.  It provides the dates it will generate as well as details about the schedule and asset that it will associated with.
+
+### Properties
++ `id`: 1 (number, required) - {LONG} The ID of the projection
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, required) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, required) - Information about the client who last modified the record.
+
+## PM Schedule Type (enum)
++ Fixed (string)
++ Floating (string)
++ Metered (string)
++ Mixed (string)
+
+## Service Type (enum)
++ Contract (string)
++ EquipmentRental (string)
++ Other (string)
+
+## Web Link Type (object)
+Respresents the base web link type object
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the web link type
++ `description` : `WorkOrder` (string, required) - The description of the web link type
+
+## Web Link Base (object)
+Represents the base web links object
+
+### Properties
++ `objectId` : 1 (number, required) - {INT} The ID of the object with which the link is associated
++ `objectType` (Web Link Type, required) - Information about the web link type
++ `url` : `http://www.usatoday.com` (string, required) - The url of the external link.
++ `title` : `Web site title` (string, optional) - The title of the url
++ `description` : `Web site description` (string, optional) - The description of the web site
++ `thumbnail` : `http://www.usatoday.com/thumb.jpg` (string, optional) - The url for the external thumbnail
+
+## Web Link Create (Web Link Base)
+Represents the web link specific to work orders
+
+## Web Link (Web Link Create)
+Represents a web link object used for put calls.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The ID of the web link.
+
+## Web Link Response (Web Link Base)
+Represents a web link response object
+
+### Properties
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User Object, optional) - Information about the user who created the record.
++ `createdByApiClient` (Base Client Object, required) - Information about the client who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User Object, optional) - Information about the user who last modified the record.
++ `updatedByApiClient` (Base Client Object, required) - Information about the client who last modified the record.
+
+## Metadata (object)
+
+### Properties
++ `url` : `http://www.usatoday.com` (string, required) - The url of the external link.
++ `title` : `Web site title` (string, optional) - The title of the url
++ `description` : `Web site description` (string, optional) - The description of the web site
++ `thumbnail` : `http://www.usatoday.com/thumb.jpg` (string, optional) - The url for the external thumbnail
++ `isFound` : true (boolean, optional) - Whether or not the metadata service was able to load an html document from the given url
