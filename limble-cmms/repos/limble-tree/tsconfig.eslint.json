@@ -1,0 +1,5 @@
+{
+   "extends": "./tsconfig.json",
+   "include": ["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs"],
+   "exclude": ["node_modules", "dist", "out-tsc", ".angular"]
+}

@@ -1,0 +1,20 @@
+<tree-node>
+   <div class="container">
+      <div class="collapse-button" (click)="toggle()">
+         @if (!collapsed) {
+            <span>
+               <mat-icon fontIcon="expand_less" />
+            </span>
+         }
+         @if (collapsed) {
+            <span>
+               <mat-icon fontIcon="expand_more" />
+            </span>
+         }
+      </div>
+      <div>
+         This is a collapsible component. Click the arrow to collapse/expand
+         children.
+      </div>
+   </div>
+</tree-node>
