@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+	<script type='text/javascript' src='https://cdn.cookielaw.org/consent/e829dcd0-ea80-466b-818c-2b973c6e88fd/OtAutoBlock.js' ></script><script src='https://cdn.cookielaw.org/scripttemplates/otSDKStub.js' type='text/javascript' charset='UTF-8' data-domain-script='e829dcd0-ea80-466b-818c-2b973c6e88fd'></script><script type='text/javascript'>function OptanonWrapper() { }</script>
+        <meta charset="utf-8" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+        <title>API  Docs</title>
+        <link href="/v7/mc_icon.ico" rel="shortcut icon" type="image/x-icon" />
+        <link href="/v7/Content/css?v=8yObXr8GXaCAxHd5vU7n6MtNBybGrCP-o9-0KC_2JRU1" rel="stylesheet" type="text/css" />
+        <link href="/v7/Content/themes/base/css?v=0TIIDrxTEIZ_THxF1DPA-24lN3ZT7BKn9FJM0qQy0KA1" rel="stylesheet" type="text/css" />
+        <script src="/v7/bundles/jquery?v=3AwAisOWWwQS8pkgVwotbyGiSRHBkgPHNEGuup2Ijow1"></script>
+        <script src="/v7/bundles/jqueryui?v=bMdfJUGEoPRJ5wBe2GzU4ualKYM5TPP87m4pnFwZCMc1"></script>
+        <script>
+        function goHome() {
+            window.location.href = "/v7/help/docs";
+        }
+        </script>
+        <meta name="viewport" content="width=device-width" />
+        
+    <script type="text/javascript">
+        // Apply jQuery accordion widget.
+        $(function () { $(".accordion").accordion(); });
+        </script>
+        
+    </head>
+    <body>
+        <header>
+            <div class="content-header">
+                <img onclick="goHome();" src="/v7/images/logo_check.gif" style="cursor:pointer; text-decoration-line:none; text-decoration:none; padding-top: 10px; padding-right:10px; padding-bottom:10px; height:75px; width:75px;" />
+                <span class="site-title">MC Web API  </span>
+            </div>
+        </header>
+        <div id="main-body">
+            
+            <section class="content-wrapper main-content clear-fix">
+                
+
+
+<div id="body" class="content-wrapper">
+    <nav>
+        <h3>Developer API</h3>
+        <ul>
+            <li><a href="/v7/help/docs">Overview</a></li>
+            <li><a href="/v7/help/docs/AuthenticationDocs">Authentication</a></li>
+            <li><a href="/v7/help/docs/RequestDocs">Requests and Filtering</a></li>
+            <li><a href="/v7/help/docs/ResponseDocs">Responses and Error Codes</a></li>
+            <li><a href="/v7/help/docs/AssetDocs">Asset Module</a></li>
+            <li><a href="/v7/help/docs/ClassificationDocs">Classification Module</a></li>
+            <li><a href="/v7/help/docs/CompanyDocs">Company Module</a></li>
+            <li><a href="/v7/help/docs/InventoryDocs">Inventory Module</a></li>
+            <li><a href="/v7/help/docs/LaborDocs">Labor Module</a></li>
+            <li><a href="/v7/help/docs/LookupValuesDocs">LookupValues Module</a></li>
+            <li><a href="/v7/help/docs/PurchaseOrderDocs">Purchase Order Module</a></li>
+            <li><a href="/v7/help/docs/SpecificationDocs">Specification Module</a></li>
+            <li><a href="/v7/help/docs/WorkOrderDocs">Work Order Module</a></li>
+        </ul>
+    </nav>   
+    <article>
+        <h2>Overview</h2>
+
+        <p>
+            The Maintenance Connection Web API is a RESTful service with each resource accessible via a unique URI using HTTP verbs to specify actions.
+        </p>
+        <p>
+            <h3>API Support</h3>
+            <table style="margin-top:12px;">
+                <tr>
+                    <th>Module</th>
+                    <th>GET<br />(List)</th>
+                    <th>&nbsp;&nbsp;POST<br />(Create)</th>
+                    <th>&nbsp;&nbsp;&nbsp;PUT<br />(Update)</th>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/AssetDocs">Assets</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X"/></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/AssetDocs#AssetSpecifications">Asset Specifications</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/AssetDocs#AssetMeterHistory">Asset Meter History</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/AssetDocs#AssetImages">Asset Images</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/AssetDocs#AssetDocuments">Asset Documents</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/ClassificationDocs">Classifications</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/CompanyDocs">Companies</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/InventoryDocs">Parts</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/InventoryDocs#PartLocations">Part Locations</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/InventoryDocs#PartVendors">Part Vendors</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/InventoryDocs#PartDocuments">Part Documents</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>   
+                <tr>
+                    <td><a href="/v7/help/docs/LaborDocs">Labor</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/LookupValuesDocs">Lookup Tables</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/LookupValuesDocs#LookupTableValues">Lookup Table Values</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/PurchaseOrderDocs">Purchase Orders</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/PurchaseOrderDocs#PurchaseOrderStatusUpdates">Purchase Order Status Updates</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/PurchaseOrderDocs#PurchaseOrderLineItems">Purchase Order Line Items</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/PurchaseOrderDocs#Invoices">Invoices</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/PurchaseOrderDocs#Receipts">Receipts</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/PurchaseOrderDocs#ReceiptLineItems">Receipt Line Items</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/SpecificationDocs">Specifications</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/SpecificationDocs">Specification Asset Specifications</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs">Work Orders</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderStatusUpdates">Work Order Status Updates</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderTasks">Work Order Tasks</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>    
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderAssignments">Work Order Assignments</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>        
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderLaborCostEstimates">Work Order Labor Cost Estimates</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderLaborCostActuals">Work Order Labor Cost Actuals</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderMiscCostEstimates">Work Order Misc Cost Estimates</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderMiscCostActuals">Work Order Misc Cost Actuals</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderPartEstimates">Work Order Part Estimates</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderPartActuals">Work Order Part Actuals</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderImages">Work Order Images</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td><a href="/v7/help/docs/WorkOrderDocs#WorkOrderDocuments">Work Order Documents</a></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center"><img style="display:block; margin-left:auto; margin-right:auto; vertical-align:middle;" src="/v7/Images/Check.gif" alt="X" /></td>
+                    <td style="text-align:center">&nbsp;</td>
+                </tr>          
+            </table>
+        </p>
+
+        <p>
+            <h3>Getting Started</h3>
+
+            <ul>
+                <li>Learn how to <a href="/v7/help/docs/AuthenticationDocs">authenticate</a> to the Web API</li>
+                <li>Familiarise yourself with the Web API <a href="/v7/help/docs/RequestDocs">request</a> and <a href="/v7/help/docs/ResponseDocs">response</a> formats</li>
+            </ul>
+        </p>
+
+    </article>
+
+</div>
+            </section>
+        </div>
+        <footer>
+            <div class="content-wrapper">
+                <div class="float-left">
+                    <p>&copy; 2026 - Maintenance Connection</p>
+                </div>
+            </div>
+        </footer>
+    </body>
+</html>
