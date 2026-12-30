@@ -1,0 +1,107 @@
+---
+# Installation Router - Determines whether to use OLM or Helm installation
+# Based on component support matrix and user preference
+
+# 1. Load component support matrix
+# -----------------------------------------------------------------------------
+- name: "Load component support matrix"
+  include_vars: "{{ role_path }}/vars/component-support.yml"
+
+# 2. Determine storage classes
+# -----------------------------------------------------------------------------
+- name: "Determine storage classes"
+  include_tasks: "{{ role_path }}/tasks/determine-storage-classes.yml"
+
+# 3. Get component support information
+# -----------------------------------------------------------------------------
+- name: "Get component support information"
+  set_fact:
+    component_support: "{{ component_support_matrix[cpd_service_name] | default({}) }}"
+
+# 4. Validate component is supported
+# -----------------------------------------------------------------------------
+- name: "Check if component {{ cpd_service_name }} is defined in support matrix"
+  assert:
+    that:
+      - component_support | length > 0
+    fail_msg: "Component '{{ cpd_service_name }}' is not defined in component support matrix"
+
+# 4.1. Override installation method based on CPD version
+# -----------------------------------------------------------------------------
+# For CPD 5.3.1 and above: Use Helm (if supported)
+# For CPD 5.2.0 and below: Use OLM (if supported)
+- name: "Debug CPD version before override"
+  debug:
+    msg:
+      - "CPD Version: {{ cpd_product_version | default('NOT SET') }}"
+      - "Component: {{ cpd_service_name }}"
+      - "Original required_method: {{ component_support.required_method | default('not set') }}"
+      - "Support OLM: {{ component_support.support_olm | default(false) }}"
+      - "Support Helm: {{ component_support.support_helm | default(false) }}"
+
+- name: "Override installation method based on CPD version"
+  when: cpd_product_version is defined and cpd_product_version != ""
+  set_fact:
+    component_support: >-
+      {%- set support = component_support | default({}) -%}
+      {%- if cpd_product_version is version('5.3.1', '>=') -%}
+        {%- if support.support_helm | default(false) -%}
+          {{ support | combine({'required_method': 'helm'}) }}
+        {%- else -%}
+          {{ support }}
+        {%- endif -%}
+      {%- else -%}
+        {%- if support.support_olm | default(false) -%}
+          {{ support | combine({'required_method': 'olm'}) }}
+        {%- else -%}
+          {{ support }}
+        {%- endif -%}
+      {%- endif -%}
+
+- name: "Debug version-based installation method (after override)"
+  debug:
+    msg:
+      - "CPD Version: {{ cpd_product_version | default('NOT SET') }}"
+      - "Component: {{ cpd_service_name }}"
+      - "Required method (after version check): {{ component_support.required_method | default('not set') }}"
+      - "Version comparison (>= 5.3.1): {{ cpd_product_version is version('5.3.1', '>=') }}"
+
+# 5. Determine installation method from component support matrix
+# (already set by version-based override above)
+# -----------------------------------------------------------------------------
+- name: "Resolve installation method for {{ cpd_service_name }}"
+  set_fact:
+    resolved_install_method: >-
+      {%- if component_support.required_method is defined -%}
+        {{ component_support.required_method }}
+      {%- elif component_support.support_olm | default(false) -%}
+        olm
+      {%- elif component_support.support_helm | default(false) -%}
+        helm
+      {%- else -%}
+        unsupported
+      {%- endif -%}
+
+- name: "Validate resolved installation method"
+  assert:
+    that:
+      - resolved_install_method != 'unsupported'
+    fail_msg: "Component '{{ cpd_service_name }}' has no supported installation method for CPD {{ cpd_product_version }}"
+
+- name: "Installation method selected for {{ cpd_service_name }}"
+  debug:
+    msg:
+      - "CP4D Service .......................... {{ cpd_service_name }}"
+      - "Installation method ................... {{ resolved_install_method }}"
+      - "CPD version ........................... {{ cpd_product_version }}"
+
+
+# 6. Route to appropriate installation method
+# -----------------------------------------------------------------------------
+- name: "Install {{ cpd_service_name }} via OLM"
+  when: resolved_install_method == 'olm'
+  include_tasks: "olm/install-olm.yml"
+
+- name: "Install {{ cpd_service_name }} via Helm"
+  when: resolved_install_method == 'helm'
+  include_tasks: "helm/install-helm.yml"

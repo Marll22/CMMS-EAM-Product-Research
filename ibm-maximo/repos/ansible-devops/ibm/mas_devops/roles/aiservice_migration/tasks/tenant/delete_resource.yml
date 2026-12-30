@@ -1,0 +1,24 @@
+- name: "Remove finalizers from {{ resource_description }}"
+  ansible.builtin.set_fact:
+    resource_without_finalizers: "{{ resource | combine({'metadata': resource.metadata | combine({'finalizers': []})}, recursive=True) }}"
+
+- name: "Update {{ resource_description }} to remove finalizers"
+  kubernetes.core.k8s:
+    state: present
+    api_version: "{{ resource.apiVersion }}"
+    # 'namespace' here is the role variable of the same name; ansible-lint's
+    # render resolves it to Jinja2's namespace() construct instead
+    namespace: "{{ namespace }}"  # noqa: jinja[invalid]
+    name: "{{ resource.metadata.name }}"
+    kind: "{{ resource.kind }}"
+    definition: "{{ resource_without_finalizers }}"
+
+- name: "Delete {{ resource_description }} from namespace {{ namespace }}"
+  kubernetes.core.k8s:
+    state: absent
+    api_version: "{{ resource.apiVersion }}"
+    # 'namespace' here is the role variable of the same name; ansible-lint's
+    # render resolves it to Jinja2's namespace() construct instead
+    namespace: "{{ namespace }}"  # noqa: jinja[invalid]
+    name: "{{ resource.metadata.name }}"
+    kind: "{{ resource.kind }}"

@@ -1,0 +1,116 @@
+nowildcard:
+{% if is_aiservice_mode %}
+  - aiservice-{{ aiservice_instance_id }}
+{% endif %}
+{% if is_mas_mode %}
+  - sls
+{% if mas_routing_mode is defined and mas_routing_mode == 'path' %}
+  - ""
+{% else %}
+  - admin
+  - api
+  - auth
+  - home
+  -  {{ mas_workspace_id }}.home
+  - optimizer
+  - api.optimizer
+  -  {{ mas_workspace_id }}.optimizer
+  -  {{ mas_workspace_id }}.api.optimizer
+  - facilities
+  -  {{ mas_workspace_id }}.facilities
+  -  pod-0.{{ mas_workspace_id }}.facilities
+  -  pod-1.{{ mas_workspace_id }}.facilities
+  -  multiagents.{{ mas_workspace_id }}.facilities
+  -  dataconnectagent.{{ mas_workspace_id }}.facilities
+  -  dataimportagent.{{ mas_workspace_id }}.facilities
+  -  extendedformulaagent.{{ mas_workspace_id }}.facilities
+  -  formularecalcagent.{{ mas_workspace_id }}.facilities
+  -  incomingmailagent.{{ mas_workspace_id }}.facilities
+  -  objectmigrationagent.{{ mas_workspace_id }}.facilities
+  -  objectpublishagent.{{ mas_workspace_id }}.facilities
+  -  maintenanceagent.{{ mas_workspace_id }}.facilities
+  -  reportqueueagent.{{ mas_workspace_id }}.facilities
+  -  reservesmtpagent.{{ mas_workspace_id }}.facilities
+  -  wfagent.{{ mas_workspace_id }}.facilities
+  -  wffutureagent.{{ mas_workspace_id }}.facilities
+  -  wfnotificationagent.{{ mas_workspace_id }}.facilities
+  - manage
+  -  {{ mas_workspace_id }}.manage
+  -  {{ mas_workspace_id }}-all.manage
+  -  {{ mas_workspace_id }}-ui.manage
+  -  {{ mas_workspace_id }}-mea.manage
+  -  {{ mas_workspace_id }}-rpt.manage
+  -  {{ mas_workspace_id }}-cron.manage
+  -  {{ mas_workspace_id }}-jms.manage
+  -  {{ mas_workspace_id }}-mcp.manage
+  - maxinst.manage
+  - predict
+  -  {{ mas_workspace_id }}.predict
+  - monitor
+  -  {{ mas_workspace_id }}.monitor
+  - admin.monitor
+  - api.monitor
+  -  {{ mas_workspace_id }}.api.monitor
+  - edgeconfigapi.monitor
+  -  {{ mas_workspace_id }}.edgeconfigapi.monitor
+  - visualinspection
+  -  {{ mas_workspace_id }}.visualinspection
+{% endif %}
+  -  {{ mas_workspace_id }}.health
+  - health
+  -  {{ mas_workspace_id }}-all.health
+  -  {{ mas_workspace_id }}-ui.health
+  -  {{ mas_workspace_id }}-mea.health
+  -  {{ mas_workspace_id }}-rpt.health
+  -  {{ mas_workspace_id }}-cron.health
+  -  {{ mas_workspace_id }}-jms.health
+  - maxinst.health
+  - messaging.iot
+  -  {{ mas_workspace_id }}.messaging.iot
+{% if mas_version_lt_92 %}
+  - iot
+  -  {{ mas_workspace_id }}.iot
+  - edgeconfig.iot
+  -  {{ mas_workspace_id }}.edgeconfig.iot
+  - edgeconfigapi.iot
+  -  {{ mas_workspace_id }}.edgeconfigapi.iot
+{% endif %}
+  - assist
+  -  {{ mas_workspace_id }}.assist
+  - appconfig
+  - arcgis
+  - reportdb
+  - cp4d
+{% if cpd_public_route_enabled | bool %}
+  - cpd-public
+{% endif %}
+{% endif %}
+wildcard:
+  - ""
+  - "*"
+{% if is_mas_mode %}
+{% if mas_routing_mode is not defined or mas_routing_mode == 'subdomain' %}
+  - "*.optimizer"
+  - "*.facilities"
+  - "*.{{ mas_workspace_id }}.facilities"
+  - "*.manage"
+  - "*.predict"
+  - "*.monitor"
+  - "*.api.monitor"
+  - "*.edgeconfigapi.monitor"
+  - "*.visualinspection"
+{% endif %}
+  - "*.assist"
+  - "*.appconfig"
+  - "*.arcgis"
+{% if mas_version_lt_92 %}
+  - "*.edgeconfig.iot"
+  - "*.edgeconfigapi.iot"
+  - "*.iot"
+{% endif %}
+  - "*.health"
+  - "*.home"
+  - "*.messaging.iot"
+  - "cis.test.cert"
+  - "cp4d"
+{% endif %}

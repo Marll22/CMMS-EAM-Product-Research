@@ -1,0 +1,68 @@
+---
+# 1. Upgrade Subscription
+# -----------------------------------------------------------------------------
+- name: "Update kafka subscription to the new channel"
+  kubernetes.core.k8s_json_patch:
+    api_version: operators.coreos.com/v1alpha1
+    name: "{{ kafka_operator_name }}"
+    namespace: "{{ kafka_namespace }}"
+    kind: Subscription
+    patch:
+      - op: "replace"
+        path: "/spec/channel"
+        value: "{{ kafka_default_channel }}"
+
+- name: "Wait for install plan approval"
+  ibm.mas_devops.wait_for_subscription_approval:
+    namespace: "{{ kafka_namespace }}"
+    package_name: "{{ kafka_operator_name }}"
+
+# The convergence gate returns only once the subscription has reached the new
+# channel head (its installedCSV equals the channel's currentCSV), so the
+# subscription status poll and settle pauses that used to follow it are no
+# longer needed.
+
+- name: "Wait for {{ kafka_operator_name }} to be ready (60s delay)"
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: Deployment
+    namespace: "{{ kafka_namespace }}"
+    label_selectors:
+      - "operators.coreos.com/{{ kafka_operator_name }}.{{ kafka_namespace }}"
+  register: kafka_operator_deployment
+  until:
+    - kafka_operator_deployment.resources is defined
+    - kafka_operator_deployment.resources | length > 0
+    - kafka_operator_deployment.resources[0].status is defined
+    - kafka_operator_deployment.resources[0].status.unavailableReplicas is not defined
+    - kafka_operator_deployment.resources[0].status.replicas is defined
+    - kafka_operator_deployment.resources[0].status.readyReplicas is defined
+    - kafka_operator_deployment.resources[0].status.readyReplicas == kafka_operator_deployment.resources[0].status.replicas
+    - kafka_operator_deployment.resources[0].status.availableReplicas is defined
+    - kafka_operator_deployment.resources[0].status.availableReplicas == kafka_operator_deployment.resources[0].status.replicas
+    - kafka_operator_deployment.resources[0].status.updatedReplicas is defined
+    - kafka_operator_deployment.resources[0].status.updatedReplicas == kafka_operator_deployment.resources[0].status.replicas
+  retries: 30 # Approximately 15 minutes before we give up
+  delay: 30 # 30 seconds
+
+# 2. Lookup the updated OperatorCondition
+# -----------------------------------------------------------------------------
+- name: "Lookup the updated OperatorCondition"
+  kubernetes.core.k8s_info:
+    api_version: operators.coreos.com/v2
+    kind: OperatorCondition
+    namespace: "{{ kafka_namespace }}"
+    label_selectors:
+      - "operators.coreos.com/{{ kafka_operator_name }}.{{ kafka_namespace }}"
+  register: updated_kafka_opcon
+  retries: 10
+  delay: 60 # seconds
+  until:
+    - updated_kafka_opcon.resources is defined
+    - updated_kafka_opcon.resources | length == 1
+    - updated_kafka_opcon.resources[0].metadata.name is defined
+
+- name: "Debug Operator Version"
+  debug:
+    msg:
+      - "Kafka Operator condition ................ {{ updated_kafka_opcon.resources[0].metadata.name }}"

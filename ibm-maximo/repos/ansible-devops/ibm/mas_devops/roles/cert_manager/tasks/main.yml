@@ -1,0 +1,12 @@
+---
+- name: Debug Certificate Manager Parameters
+  debug:
+    msg:
+      - "Action ................................... {{ cert_manager_action }}"
+      - "Operator Namespace ....................... {{ cert_manager_operator_namespace }}"
+      - "Operand Namespace ........................ {{ cert_manager_namespace }}"
+      - "Channel .................................. {{ cert_manager_channel }}"
+
+- name: "Execute the chosen action"
+  when: cert_manager_action != "none"
+  include_tasks: "tasks/provider/redhat/{{ cert_manager_action }}.yml"

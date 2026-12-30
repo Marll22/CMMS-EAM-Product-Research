@@ -1,0 +1,63 @@
+---
+# Define API version and Cluster name dynamically based on install method
+# -----------------------------------------------------------------------------
+- name: "wait-zenmetastore-edb : Set cluster and api defaults for OLM"
+  when: resolved_install_method == 'olm'
+  set_fact:
+    metastore_api_version: "postgresql.k8s.enterprisedb.io/v1"
+    metastore_cluster_name: "zen-metastore-edb"
+
+- name: "wait-zenmetastore-edb : Set cluster and api defaults for Helm"
+  when: resolved_install_method == 'helm'
+  set_fact:
+    metastore_api_version: "pg.ibm.com/v1"
+    metastore_cluster_name: "zen-metastore"
+
+# 1. Wait for zen metastore cluster to start
+# -----------------------------------------------------------------------------
+- name: "wait-zenmetastore-edb : Wait for Zen Metastore EDB Cluster to be created"
+  kubernetes.core.k8s_info:
+    api_version: "{{ metastore_api_version }}"
+    kind: Cluster
+    namespace: "{{ cpd_instance_namespace }}"
+    name: "{{ metastore_cluster_name }}"
+  register: zenmetastoreCluster
+  retries: 120 # Give 60 minutes for the zenService to start Zen Metastore Pods (Logs show this taking ~20 minutes in a good run)
+  delay: 30
+  until: zenmetastoreCluster.resources[0].status is defined
+
+# 2. Wait for zen metastore replica pods to become ready
+# -----------------------------------------------------------------------------
+- name: "wait-zenmetastore-edb : Wait for ZenMetastore pods to be become ready"
+  kubernetes.core.k8s_info:
+    api_version: "{{ metastore_api_version }}"
+    kind: Cluster
+    namespace: "{{ cpd_instance_namespace }}"
+    name: "{{ metastore_cluster_name }}"
+  register: zenmetastoreCluster
+  retries: 40 # Give 20 minutes for the pods to become ready
+  delay: 30
+  until: >-
+    zenmetastoreCluster.resources[0].spec.instances is defined
+    and zenmetastoreCluster.resources[0].status.readyInstances is defined
+    and zenmetastoreCluster.resources[0].spec.instances == zenmetastoreCluster.resources[0].status.readyInstances
+
+# 3. Wait for common-service since OperandRegistry/Config get Ready after Zen MetastoreEDB stage
+# -----------------------------------------------------------------------------
+- name: "Wait for CommonService instance to be ready in {{ cpd_operators_namespace }}"
+  kubernetes.core.k8s_info:
+    api_version: operator.ibm.com/v3
+    name: common-service
+    namespace: "{{ cpd_operators_namespace }}"
+    kind: CommonService
+  register: commonservices_operators_output
+  until:
+    - commonservices_operators_output.resources is defined
+    - commonservices_operators_output.resources | length > 0
+    - >-
+      (commonservices_operators_output.resources[0].status.phase is defined and
+       commonservices_operators_output.resources[0].status.phase == "Succeeded") or
+      (commonservices_operators_output.resources[0].status.overallStatus is defined and
+       commonservices_operators_output.resources[0].status.overallStatus == "Succeeded")
+  retries: 60 # approx 30 minutes
+  delay: 30 # seconds

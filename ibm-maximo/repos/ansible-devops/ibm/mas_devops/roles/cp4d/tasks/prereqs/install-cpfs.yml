@@ -1,0 +1,155 @@
+# This task installs Cloud Pak Foundational Services v4 into ibm-cpd-operators namespace in isolated mode.
+# This won't install CPFS v3 as we will continue to have separate role for that (common_service).
+---
+- name: Lookup ibm-common-service packagemanifest
+  kubernetes.core.k8s_info:
+    api_version: packages.operators.coreos.com/v1
+    kind: PackageManifest
+    name: ibm-common-service-operator
+    namespace: "{{ cpfs_catalog_source_namespace }}"
+  register: common_service_manifest_info
+
+# If CPD 4.8 or higher, we'll get the latest channel available in packagemanifest, else, we'll get the default channel
+- name: Set ibm-common-service-operator channel
+  set_fact:
+    cpfs_available_channel: "{{ common_service_manifest_info.resources[0].status.defaultChannel }}"
+
+- debug:
+    msg:
+      - "IBM Foundational Services channel in package manifest ............ {{ cpfs_available_channel }}"
+      - "IBM Foundational Services channel ................................ {{ cpfs_channel }}"
+      - "IBM Foundational Services version ................................ {{ cpfs_version }}"
+      - "Catalog source name .............................................. {{ cpfs_catalog_source_name }}"
+      - "Catalog source namespace ......................................... {{ cpfs_catalog_source_namespace }}"
+
+- assert:
+    that: cpfs_available_channel is version(cpfs_channel, '>=')
+    fail_msg: "The channel available in ibm-common-service-operator package manifest (cpfs_available_channel) is older than the minimum required version {{ cpfs_channel }} needed by Cloud Pak for Data {{ cpd_product_version }}!"
+
+# Backup and delete existing common-service-maps
+- name: "Lookup existing common-service-maps configmap"
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: ConfigMap
+    namespace: "kube-public"
+    name: "common-service-maps"
+  register: common_service_maps_lookup
+
+- debug:
+    var: common_service_maps_lookup
+
+- when:
+    - common_service_maps_lookup.resources is defined
+    - common_service_maps_lookup.resources | length == 1
+  block:
+    - name: "Backup existing common-service-maps configmap"
+      vars:
+        data: "{{ common_service_maps_lookup.resources[0] }}"
+      kubernetes.core.k8s:
+        state: present
+        namespace: "kube-public"
+        template: "templates/cpfs/common-service-maps-cm-blank.yml.j2"
+
+    - name: "Delete existing common-service-maps configmap"
+      kubernetes.core.k8s:
+        state: absent
+        kind: ConfigMap
+        namespace: "kube-public"
+        name: "common-service-maps"
+      register: common_service_maps_delete
+
+    - debug:
+        var: common_service_maps_delete
+
+# Backup and delete existing common-service-maps
+- name: "Install common-services-maps configmap"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/cpfs/common-service-maps-cm.yml.j2"
+
+# Clean up old ibm-common-service and cpd-platform operators
+# -----------------------------------------------------------------------------
+- name: "Clean up old ibm-common-service and cpd-platform operator subscriptions from {{ cpd_operators_namespace }}"
+  vars:
+    operator_name: "{{ cpd_subs_item }}"
+    operator_namespace: "{{ cpd_operators_namespace }}"
+  include_tasks: "tasks/prereqs/uninstall-operator.yml"
+  loop:
+    - cpd-platform-operator
+    - ibm-common-service-operator
+  loop_control:
+    loop_var: cpd_subs_item
+
+- name: "Install IBM Foundational Services Subscription"
+  ibm.mas_devops.apply_subscription:
+    namespace: "{{ cpd_operators_namespace }}"
+    package_name: ibm-common-service-operator
+    package_channel: "{{ cpfs_channel }}"
+    catalog_source: "{{ cpfs_catalog_source_name }}"
+    catalog_source_namespace: "{{ cpfs_catalog_source_namespace }}"
+
+# During upgrades, patch existing zen-operator subscription to use new channel from updated catalog
+# This forces OLM to upgrade the operator to the new version automatically
+# The zen channel is derived from zen_cr_version variable (e.g., 6.2.0 -> v6.2)
+# ----------------------------------------------------------------------------------------------
+- name: "Patch zen-operator subscription to new channel during upgrade"
+  when: is_cpd_upgrade | default(false)
+  kubernetes.core.k8s:
+    api_version: operators.coreos.com/v1alpha1
+    kind: Subscription
+    name: ibm-zen-operator
+    namespace: "{{ cpd_operators_namespace }}"
+    definition:
+      spec:
+        channel: "v{{ zen_cr_version.split('.')[0] }}.{{ zen_cr_version.split('.')[1] }}"
+        source: ibm-zen-operator-catalog
+        sourceNamespace: "{{ cpd_operators_namespace }}"
+    apply: yes
+  ignore_errors: yes
+
+# Wait for OLM to process the channel update and upgrade the operator
+- name: "Wait for OLM to upgrade zen-operator to new version"
+  when: is_cpd_upgrade | default(false)
+  pause:
+    seconds: 60
+
+# 2. Wait for operators to be ready
+# ----------------------------------------------------------------------------------------------
+- name: "Wait for ibm-common-service-operator to be ready (60s delay)"
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    name: ibm-common-service-operator
+    namespace: "{{ cpd_operators_namespace }}"
+    kind: Deployment
+  register: cpfs_operator_lookup
+  until: cpfs_operator_lookup.resources[0].status.availableReplicas is defined
+  retries: 20 # Approximately 20 minutes before we give up
+  delay: 60 # 1 minute
+
+- name: "Wait for CommonService instance to be present in {{ cpd_operators_namespace }}"
+  kubernetes.core.k8s_info:
+    api_version: operator.ibm.com/v3
+    name: common-service
+    namespace: "{{ cpd_operators_namespace }}"
+    kind: CommonService
+  register: commonservices_operators_lookup
+  until:
+    - commonservices_operators_lookup.resources is defined
+    - commonservices_operators_lookup.resources | length > 0
+  retries: 60 # approx 30 minutes before we give up
+  delay: 30 # seconds
+
+- name: "Patch CommonService instance to size {{ cpfs_size }} "
+  kubernetes.core.k8s:
+    api_version: operator.ibm.com/v3
+    name: common-service
+    namespace: "{{ cpd_operators_namespace }}"
+    kind: CommonService
+    apply: yes
+    definition:
+      spec:
+        size: "{{ cpfs_size }}"
+  register: result
+  retries: 5 # This can fail transiently if the common service webhook is not yet ready
+  delay: 12
+  until: not result.failed
