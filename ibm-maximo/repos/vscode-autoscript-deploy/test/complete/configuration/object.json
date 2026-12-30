@@ -1,0 +1,107 @@
+{
+    "objects": [
+        {
+            "object": "TESTOBJ",
+            "_retain": ["description"],
+            "description": "Complete manifest test object",
+            "service": "ASSET",
+            "entity": "TESTOBJ",
+            "level": "!SYSTEM!",
+            "mainObject": true,
+            "persistent": true,
+            "uniqueColumn": "TESTOBJID",
+            "triggerRoot": "TESTOBJ",
+            "addRowstamp": true,
+            "textSearchEnabled": false,
+            "class": "psdi.mbo.custapp.CustomMboSet",
+            "auditEnabled": true,
+            "eAuditFilter": "1=1",
+            "eSignatureFilter": "1=1",
+            "auditTable": "A_TESTOBJ",
+            "attributes": [
+                {
+                    "attribute": "TESTOBJID",
+                    "_retain": ["title"],
+                    "description": "Unique identifier",
+                    "title": "Identifier",
+                    "type": "BIGINT",
+                    "required": true,
+                    "persistent": true,
+                    "primaryColumn": 1,
+                    "searchType": "EXACT"
+                },
+                {
+                    "attribute": "TESTTYPE",
+                    "_retain": ["title"],
+                    "description": "Type, validated by the TESTABCTYPE domain",
+                    "title": "Type",
+                    "type": "UPPER",
+                    "length": 1,
+                    "required": false,
+                    "persistent": true,
+                    "searchType": "WILDCARD",
+                    "domain": "TESTABCTYPE",
+                    "mustBe": false,
+                    "localizable": false,
+                    "auditEnabled": true,
+                    "eSignatureEnabled": true
+                },
+                {
+                    "attribute": "TESTSITEID",
+                    "description": "Site of the asset",
+                    "title": "Site",
+                    "type": "UPPER",
+                    "length": 8,
+                    "searchType": "WILDCARD"
+                },
+                {
+                    "attribute": "TESTASSETNUM",
+                    "description": "Asset, filling the site through lookup maps",
+                    "title": "Asset",
+                    "type": "UPPER",
+                    "length": 25,
+                    "searchType": "WILDCARD",
+                    "lookupMaps": [
+                        {
+                            "targetAttribute": "TESTASSETNUM",
+                            "sourceObject": "ASSET",
+                            "_retain": ["allowNull"],
+                            "sourceKey": "ASSETNUM",
+                            "sequence": 1,
+                            "allowNull": false
+                        },
+                        { "targetAttribute": "TESTSITEID", "sourceObject": "ASSET", "sourceKey": "SITEID", "sequence": 2, "allowNull": true }
+                    ]
+                }
+            ],
+            "relationships": [
+                {
+                    "relationship": "TESTASSET",
+                    "_retain": ["whereClause"],
+                    "child": "ASSET",
+                    "remarks": "Complete manifest test relationship to ASSET",
+                    "whereClause": "1=1",
+                    "cardinality": "!SINGLE!",
+                    "dbJoinRequired": 0,
+                    "isDefault": true
+                }
+            ],
+            "indexes": [
+                {
+                    "index": "TESTOBJ_NDX1",
+                    "enforceUniqueness": true,
+                    "clusteredIndex": false,
+                    "required": false,
+                    "textSearchIndex": false,
+                    "columns": [
+                        {
+                            "column": "TESTOBJID",
+                            "ascending": true,
+                            "sequence": 1
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

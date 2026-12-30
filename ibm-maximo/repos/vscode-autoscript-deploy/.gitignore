@@ -1,0 +1,35 @@
+node_modules/
+*.vsix
+out/
+dist/
+maximo.log
+src/.DS_Store
+
+.DS_Store
+
+.devtools-config.json
+
+.vscode/mcp.json
+
+# Generated at runtime by the extension (copied from the bundled schemas/ folder).
+# Kept out of git to avoid duplicating the source schemas and drifting from them.
+.vscode/deploy-schema.json
+.vscode/devtools-config-schema.json
+.vscode/manifest-schema.json
+.vscode/predeploy-schema.json
+
+java/src/main/resources/autoscript-debug-version.txt
+java/.jython_cache/
+
+# Build output copied or generated into resources/ (see docs/modules/maximo-scripts.md).
+resources/naviam.autoscript.library.js
+resources/autoscript-debug.jar
+resources/.version
+resources/library/.tmp-tsc-check/
+resources/library/schemas/
+
+# Serena MCP
+.serena/
+
+# IntelliJ IDEA
+.idea/

@@ -1,0 +1,15 @@
+{
+    "actions": [
+        {
+            "action": "TESTSETPRIORITY",
+            "_retain": ["value", "memo"],
+            "description": "Complete manifest test action",
+            "type": "!SETVALUE!",
+            "useWith": "!ALL!",
+            "objectName": "WORKORDER",
+            "parameter": "WOPRIORITY",
+            "value": "1",
+            "memo": "Set by the complete manifest test"
+        }
+    ]
+}
