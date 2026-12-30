@@ -1,0 +1,10 @@
+name: 'UCB TMA Interface'
+type: module
+description: Handles all interactions and requests to and from the TMA Systems webTMA API.
+package: custom
+core_version_requirement: ^11
+dependencies:
+  - 'webform:webform'
+  - 'taxonomy:taxonomy'
+  - 'node:node'
+  - 'views:views'

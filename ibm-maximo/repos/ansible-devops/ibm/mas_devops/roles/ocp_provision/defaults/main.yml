@@ -1,0 +1,143 @@
+---
+# Cluster definition
+# -----------------------------------------------------------------------------
+cluster_name: "{{ lookup('env', 'CLUSTER_NAME')}}"
+cluster_type: "{{ lookup('env', 'CLUSTER_TYPE')}}"
+cluster_platform: "{{lookup('env', 'CLUSTER_PLATFORM') | default('x',true)}}"
+
+ocp_version: "{{ lookup('env', 'OCP_VERSION') }}"
+ocp_fips_enabled: "{{ lookup('env', 'OCP_FIPS_ENABLED') | default('false', true) | bool }}"
+default_ocp_version: 4.22
+
+# Service Mesh is only supported on OpenShift 4.20+ (Service Mesh 3.4/3.5). When it is going to be installed
+# on the new cluster, the "rotate" version is restricted and explicit versions below this minimum are rejected
+install_service_mesh: "{{ lookup('env', 'INSTALL_SERVICE_MESH') | default('false', true) | bool }}"
+servicemesh_min_ocp_version: "{{ lookup('env', 'SERVICEMESH_MIN_OCP_VERSION') | default('4.20', true) }}"
+
+supported_cluster_types:
+  - fyre
+  - roks
+  - roks-vpc
+  - roks-vpc-setup
+  - rosa
+  - ipi
+
+# GPU support
+# -----------------------------------------------------------------------------
+# Flag to add a GPU worker pool to the cluster (supported on roks and roks-vpc)
+ocp_provision_gpu: "{{ lookup('env', 'OCP_PROVISION_GPU') | default('false', True) }}"
+
+# The number of GPU worker nodes to deploy
+gpu_workers: "{{ lookup('env', 'GPU_WORKERS') | default('1', true) }}"
+
+# The name of the gpu worker pool
+gpu_workerpool_name: "{{ lookup('env', 'GPU_WORKERPOOL_NAME') | default('gpu', true) }}"
+
+# VPC GPU flavor (roks-vpc only). Classic GPU flavor is hardcoded to mg4c.32x384.2xp100.
+# Common VPC GPU flavors: gx2.8x64.v100 (1x V100), gx2.16x128.2v100 (2x V100)
+gpu_flavor: "{{ lookup('env', 'GPU_FLAVOR') | default('gx2.8x64.v100', true) }}"
+
+# ROKS
+# -----------------------------------------------------------------------------
+ibmcloud_endpoint: "{{ lookup('env', 'IBMCLOUD_ENDPOINT') | default('https://cloud.ibm.com', true) }}"
+ibmcloud_apikey: "{{ lookup('env', 'IBMCLOUD_APIKEY') }}"
+ibmcloud_resourcegroup: "{{ lookup('env', 'IBMCLOUD_RESOURCEGROUP') | default('Default', true) }}"
+ibmcloud_region: "{{ lookup('env', 'IBMCLOUD_REGION') }}"
+
+roks_zone: "{{ lookup('env', 'ROKS_ZONE') | default('dal10', true) }}"
+roks_flavor: "{{ lookup('env', 'ROKS_FLAVOR') | default('b3c.16x64.300gb', true) }}"
+roks_workers: "{{ lookup('env', 'ROKS_WORKERS') | default('3', true) }}"
+roks_flags: "{{ lookup('env', 'ROKS_FLAGS') | default('', true) }}"
+
+# ROKS VPC
+# roks_vpc_id and roks_cos_instance_crn are optional when roks_vpc_name is set —
+# the cluster provider will resolve them by looking up <roks_vpc_name> and <roks_vpc_name>-cos.
+roks_vpc_name: "{{ lookup('env', 'ROKS_VPC_NAME') | default(cluster_name, true) }}"
+roks_vpc_id: "{{ lookup('env', 'ROKS_VPC_ID') }}"
+roks_subnet_id: "{{ lookup('env', 'ROKS_SUBNET_ID') }}"
+roks_cos_instance_crn: "{{ lookup('env', 'ROKS_COS_INSTANCE_CRN') }}"
+
+# Optional secondary storage for VPC worker nodes (e.g. 300gb.5iops-tier).
+# When set, a secondary block volume is attached to each worker node at provision time,
+# providing additional ephemeral storage capacity beyond the 100GB boot disk.
+# Run 'ibmcloud ks flavor get --provider vpc-gen2 --zone <zone> --flavor <flavor>'
+# to list available secondary storage configurations for your flavor.
+roks_secondary_storage: "{{ lookup('env', 'ROKS_SECONDARY_STORAGE') | default('', true) }}"
+
+# FYRE
+# -----------------------------------------------------------------------------
+fyre_username: "{{ lookup('env', 'FYRE_USERNAME') }}"
+fyre_password: "{{ lookup('env', 'FYRE_APIKEY') }}"
+
+fyre_cluster_description: "{{ lookup('env', 'FYRE_CLUSTER_DESCRIPTION') | default('No description provided', true) }}"
+fyre_cluster_size: "{{ lookup('env', 'FYRE_CLUSTER_SIZE') | default('medium', true) }}"
+fyre_product_id: "{{ lookup('env', 'FYRE_PRODUCT_ID') }}"
+fyre_quota_type: "{{ lookup('env', 'FYRE_QUOTA_TYPE') | default('quick_burn', true) }}"
+fyre_site: "{{ lookup('env', 'FYRE_SITE') | default('svl', true) }}"
+
+# Only used when quota_type == product_group
+fyre_worker_count: "{{ lookup('env', 'FYRE_WORKER_COUNT') | default('2', true) }}"
+fyre_worker_memory: "{{ lookup('env', 'FYRE_WORKER_MEMORY') | default('32', true) }}"
+fyre_worker_cpu: "{{ lookup('env', 'FYRE_WORKER_CPU') | default('8', true) }}"
+fyre_worker_additional_disks: "{{ lookup('env', 'FYRE_WORKER_ADDITIONAL_DISKS') }}"
+
+# Optional base disk size (GB) for worker and master nodes when using product_group
+# quota (Fyre API supports 40-500 GB). When unset the Fyre API defaults apply
+# (250 GB per worker, 100 GB per master).
+fyre_worker_base_disk: "{{ lookup('env', 'FYRE_WORKER_BASE_DISK') | default('', true) }}"
+fyre_master_base_disk: "{{ lookup('env', 'FYRE_MASTER_BASE_DISK') | default('', true) }}"
+
+fyre_api_get_cluster_info: "https://ocpapi.svl.ibm.com/v1/ocp/{{ cluster_name }}"
+
+# FYRE NFS Setup
+# -----------------------------------------------------------------------------
+ocp_storage_provider: "{{ lookup('env', 'OCP_STORAGE_PROVIDER') }}"
+fyre_nfs_namespace: "external-storage-nfs"
+fyre_nfs_sc_name: "nfs-client"
+fyre_nfs_image_registry_size: "{{ lookup('env', 'FYRE_NFS_IMAGE_REGISTRY_SIZE') | default('100Gi',True) }}"
+
+# Deprecated
+fyre_nfs_setup: "{{ lookup('env', 'FYRE_NFS_SETUP') | default('false', True) | bool }}"
+
+# ROSA
+# -----------------------------------------------------------------------------
+rosa_token: "{{ lookup('env', 'ROSA_TOKEN') }}"
+rosa_cluster_admin_password: "{{ lookup('env', 'ROSA_CLUSTER_ADMIN_PASSWORD') }}"
+rosa_compute_nodes: "{{ lookup('env', 'ROSA_COMPUTE_NODES') | default('3', true) }}"
+rosa_compute_machine_type: "{{ lookup('env', 'ROSA_COMPUTE_MACHINE_TYPE') | default('m5.4xlarge', true) }}"
+rosa_config_dir: "{{ lookup('env', 'ROSA_CONFIG_DIR') | default('', true) }}"
+
+# AWS
+# -----------------------------------------------------------------------------
+aws_access_key_id: "{{ lookup('env', 'AWS_ACCESS_KEY_ID') }}"
+aws_secret_access_key: "{{ lookup('env', 'AWS_SECRET_ACCESS_KEY') }}"
+
+# GCP
+gcp_service_account_file: "{{ lookup('env', 'GOOGLE_APPLICATION_CREDENTIALS') }}"
+ipi_gcp_projectid: "{{lookup('env', 'GOOGLE_PROJECTID')}}"
+
+# Installer Provided Infrastructure
+# -----------------------------------------------------------------------------
+ipi_base_domain: "{{ lookup('env', 'IPI_BASE_DOMAIN') }}"
+ipi_platform: "{{ lookup('env', 'IPI_PLATFORM')  | default('aws', true)  }}"
+ipi_region: "{{ lookup('env', 'IPI_REGION')  | default('us-east-1', true)  }}"
+
+# For now we can default the type to the best fit for AWS as that's all we support atm
+ipi_compute_type: "{{ lookup('env', 'IPI_COMPUTE_TYPE') | default('m5.4xlarge', true) }}"
+ipi_compute_replicas: "{{ lookup('env', 'IPI_COMPUTE_REPLICAS') | default('3', true) }}"
+
+# For now we can default the type to the best fit for AWS as that's all we support atm
+ipi_controlplane_type: "{{ lookup('env', 'IPI_CONTROLPLANE_TYPE') | default('m5.4xlarge', true) }}"
+ipi_controlplane_replicas: "{{ lookup('env', 'IPI_CONTROLPLANE_REPLICAS') | default('3', true) }}"
+ipi_rootvolume_size: "{{ lookup('env', 'IPI_ROOTVOLUME_SIZE') }}"
+
+ipi_pull_secret_file: "{{ lookup('env', 'IPI_PULL_SECRET_FILE') }}"
+sshKey: "{{ lookup('env', 'SSH_PUB_KEY') | default('', true) }}"
+ipi_dir: "{{ lookup('env', 'IPI_DIR') | default(ansible_env.HOME ~ '/openshift-install', True) }}"
+ipi_config_dir: "{{ ipi_dir }}/config/{{ cluster_name }}"
+
+ocp_installer_dir: "{{ ipi_dir }}/installer/{{ ocp_version }}"
+ocp_installer_exe: "{{ ipi_dir }}/installer/{{ ocp_version }}/openshift-install"
+
+# Enable IPv6?
+ocp_enable_ipv6: "{{ lookup('env', 'OCP_ENABLE_IPV6') | default('false', true) | bool }}"

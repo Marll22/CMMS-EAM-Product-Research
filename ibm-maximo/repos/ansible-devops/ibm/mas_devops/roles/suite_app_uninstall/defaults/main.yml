@@ -1,0 +1,17 @@
+---
+# MAS configuration
+mas_instance_id: "{{ lookup('env', 'MAS_INSTANCE_ID') }}"
+
+# MAS application configuration
+mas_app_id: "{{ lookup('env', 'MAS_APP_ID') }}"
+
+supported_app_ids:
+  - "assist"
+  - "health"
+  - "iot"
+  - "manage"
+  - "monitor"
+  - "optimizer"
+  - "predict"
+  - "visualinspection"
+  - "facilities"

@@ -1,0 +1,210 @@
+# MAS Application Configuration - IBM Maximo AI Service
+# -----------------------------------------------------------------------------
+- name: aiservice_instance_id
+  type: string
+  description: AI Service instance id
+  default: ""
+- name: manage_bind_aiservice_instance_id
+  type: string
+  description: AI Service Instance ID to bind with Manage
+  default: ""
+- name: manage_bind_aiservice_tenant_id
+  type: string
+  description: AI Service Tenant ID to bind with Manage
+  default: ""
+- name: aiservice_channel
+  type: string
+  description: Default channel for IBM Maximo AI Service
+  default: ""
+- name: environment_type
+  type: string
+  description: Environment type
+  default: ""
+- name: configure_aiassistant
+  type: string
+  description: Configure AI Assistant integration
+  default: ""
+
+# MAS Application Configuration - IBM Maximo AI Service - S3
+# -----------------------------------------------------------------------------
+- name: aiservice_s3_accesskey
+  type: string
+  description: S3/Minio storage access ket for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_secretkey
+  type: string
+  description: S3/Minio storage secret key for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_host
+  type: string
+  description: S3/Minio storage host for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_region
+  type: string
+  description: S3/Minio storage region for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_port
+  type: string
+  description: S3/Minio storage port for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_ssl
+  type: string
+  description: S3/Minio storage ssl for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_bucket_prefix
+  type: string
+  description: s3 bucker prefix
+  default: ""
+- name: aiservice_s3_tenants_bucket
+  type: string
+  description: S3/Minio storage tenants bucket for IBM Maximo AI Service
+  default: ""
+- name: aiservice_s3_templates_bucket
+  type: string
+  description: S3/Minio storage template bucket for IBM Maximo AI Service
+  default: ""
+
+- name: aiservice_odh_model_deployment_type
+  type: string
+  description: Model deployment type for ODH. Must be one of; [raw, serverless]
+  default: "raw"
+- name: aiservice_rhoai_model_deployment_type
+  type: string
+  description: Model deployment type for Redhat Openshift AI. Must be one of; [raw, serverless]
+  default: "raw"
+- name: rhoai_channel
+  type: string
+  description: Subscription channel for Redhat Openshift AI (empty to use the aiservice_rhoai role default)
+  default: ""
+- name: rhoai
+  type: string
+  description: flag to install rhoai
+  default: ""
+
+- name: minio_root_user
+  type: string
+  description: root user for minio
+  default: ""
+- name: minio_root_password
+  type: string
+  description: password for minio root user
+  default: ""
+
+# MAS Application Configuration - IBM Maximo AI Service - Tenant
+# -----------------------------------------------------------------------------
+- name: tenant_entitlement_type
+  type: string
+  description: type of tenant
+  default: ""
+- name: tenant_entitlement_start_date
+  type: string
+  description: define start date for tenant
+  default: ""
+- name: tenant_entitlement_end_date
+  type: string
+  description: define end date for tenant
+  default: ""
+- name: tenant_scheduling_cfg_file
+  type: string
+  description: Path to YAML file that contains scheduling constraints for AI workloads for tenant
+  default: ""
+- name: tenant_operator_cfg_file
+  type: string
+  description: Path to YAML file that contains tenant operator customization settings
+  default: ""
+
+# MAS Application Configuration - IBM Maximo AI Service - Watstonx
+# -----------------------------------------------------------------------------
+- name: aiservice_watsonxai_apikey
+  type: string
+  description: WatsonX api key for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_url
+  type: string
+  description: WatsonX url for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_project_id
+  type: string
+  description: WatsonX project ID for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_deployment_id
+  type: string
+  description: WatsonX deployment ID for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_space_id
+  type: string
+  description: WatsonX space ID for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonx_action
+  type: string
+  description: watsonx action for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_ca_crt
+  type: string
+  description: WatsonX CA certificate for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_instance_id
+  type: string
+  description: WatsonX instance ID for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_username
+  type: string
+  description: WatsonX username for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_version
+  type: string
+  description: WatsonX version for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_on_prem
+  type: string
+  description: WatsonX deployed on prem for IBM Maximo AI Service
+  default: ""
+- name: aiservice_watsonxai_verify
+  type: string
+  description: WatsonX verify if CA cert provided for IBM Maximo AI Service
+  default: ""
+
+# MAS Application Configuration - IBM Maximo AI Service - RSL
+# -----------------------------------------------------------------------------
+- name: rsl_ca_crt
+  type: string
+  description: ca certificate for RSL
+  default: ""
+
+
+# MAS Application Configuration - IBM Maximo AI Service - Certificate Issuer
+# -----------------------------------------------------------------------------
+- name: aiservice_certificate_issuer
+  type: string
+  description: Name of the Issuer to configure AI Service to issue certificates
+  default: ""
+
+# MAS Application Configuration - IBM Maximo AI Service - DNS
+# -----------------------------------------------------------------------------
+- name: aiservice_domain
+  type: string
+  description: Custom domain for IBM Maximo AI Service
+  default: ""
+
+# MAS Application Configuration - IBM Maximo AI Service - Database
+# -----------------------------------------------------------------------------
+- name: install_db2
+  type: string
+  description: Install DB2 in-cluster for AI Service (true/false)
+  default: ""
+- name: aiservice_db_jdbc_url
+  type: string
+  description: JDBC URL for external database (Oracle/SQL Server/DB2)
+  default: ""
+- name: aiservice_db_username
+  type: string
+  description: Database username for AI Service
+  default: ""
+- name: aiservice_db_password
+  type: string
+  description: Database password for AI Service
+  default: ""
+- name: aiservice_db_ca_cert
+  type: string
+  description: Database CA certificate (PEM format, optional for SSL/TLS)
+  default: ""

@@ -1,0 +1,24 @@
+merge-key: "{{ ACCOUNT_ID }}/{{ CLUSTER_ID }}"
+
+ibm_dro:
+    dro_namespace: {{ DRO_NAMESPACE }}
+    ibm_entitlement_key: "<path:{{ SECRETS_PATH }}:{{ SECRET_KEY_IBM_ENTITLEMENT }}>"
+    run_sync_hooks: true
+    dro_cmm_setup: {{ DRO_CMM_SETUP }}
+    dro_install_plan: {{ DRO_INSTALL_PLAN }}
+    imo_install_plan: {{ IMO_INSTALL_PLAN }}
+{% if DRO_PUBLIC_DOMAIN is defined and DRO_PUBLIC_DOMAIN and DRO_CIS_CRN is defined and DRO_CIS_CRN %}
+    dro_public_domain: {{ DRO_PUBLIC_DOMAIN }}
+    tls_certificate: "<path:{{ SECRETS_PATH }}:{{ SECRET_KET_DRO_TLS_CERT }} | base64decode >"
+    tls_key: "<path:{{ SECRETS_PATH }}:{{ SECRET_KET_DRO_TLS_KEY }} | base64decode >"
+    cis_crn: "{{ DRO_CIS_CRN }}"
+{% endif %}
+{% if MAS_ENVIRONMENT_TYPE is defined and MAS_ENVIRONMENT_TYPE != '' %}
+    mas_environment_type: {{ MAS_ENVIRONMENT_TYPE }}
+{% endif %}
+{% if DRO_CMM_SETUP is defined and DRO_CMM_SETUP %}
+    dro_cmm:
+        auth_apikey: "<path:{{ SECRETS_PATH }}:{{ SECRET_KEY_DRO_CMM_AUTH_APIKEY }}>"
+        auth_url: {{ DRO_CMM_AUTH_URL }}
+        cmm_url: {{ DRO_CMM_CMM_URL }}
+{% endif %}

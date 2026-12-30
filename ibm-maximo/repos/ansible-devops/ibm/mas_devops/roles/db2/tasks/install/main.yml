@@ -1,0 +1,820 @@
+---
+# 1. Fail if required parameters are not set
+# -----------------------------------------------------------------------------
+- name: "Fail if required properties have not been provided"
+  assert:
+    that:
+      - db2_instance_name is defined and db2_instance_name != ""
+      - ibm_entitlement_key is defined and ibm_entitlement_key != ""
+    fail_msg: "One or more required properties have not been set"
+
+- name: "Fail if required db2_dbname is over 8 characters"
+  assert:
+    that:
+      - db2_dbname is defined and db2_dbname != ""
+      - db2_dbname | length <= 8
+    fail_msg: "Property value of db2_dbname is set to '{{ db2_dbname }}' and is greater than 8 character long."
+
+# 2. Load default storage classes (if not provided by the user)
+# -----------------------------------------------------------------------------
+- include_tasks: tasks/install/determine-storage-classes.yml
+
+# 3. Setup the norootsquash daemonsets for db2u pods to work with NFS backed storage
+# -----------------------------------------------------------------------------
+- include_tasks: tasks/install/setup_norootsquash.yml
+  when:
+    - db2_meta_storage_class is defined
+    - db2_data_storage_class is defined
+    - '"ibmc-file" in db2_data_storage_class or "ibmc-file" in db2_meta_storage_class or "ibmc-vpc-file" in db2_data_storage_class or "ibmc-vpc-file" in db2_meta_storage_class'
+
+# 4. Provide debug information to the user
+# -----------------------------------------------------------------------------
+- name: "Debug - MAS"
+  debug:
+    msg:
+      - "MAS Instance ID ........................ {{ mas_instance_id | default('<undefined>', true) }}"
+      - "MAS Workspace ID ....................... {{ mas_workspace_id | default('<undefined>', true) }}"
+      - "MAS Application ID ..................... {{ mas_application_id | default('<undefined>', true) }}"
+      - "MAS Config Directory ................... {{ mas_config_dir | default('<undefined>', true) }}"
+      - "MAS Config Scope ....................... {{ mas_config_scope | default('<undefined>', true) }}"
+
+- name: "Debug - Affinity & Tolerations"
+  debug:
+    msg:
+      - "Affinity key ........................... {{ db2_affinity_key | default('<undefined>', true) }}"
+      - "Affinity value ......................... {{ db2_affinity_value | default('<undefined>', true) }}"
+
+      - "Toleration key ......................... {{ db2_tolerate_key | default('<undefined>', true) }}"
+      - "Toleration value ....................... {{ db2_tolerate_value | default('<undefined>', true) }}"
+      - "Toleration effect ...................... {{ db2_tolerate_effect | default('<undefined>', true) }}"
+
+- name: "Debug - Db2 Instance"
+  debug:
+    msg:
+      - "Namespace .............................. {{ db2_namespace }}"
+      - "Db2 Instance ........................... {{ db2_instance_name }}"
+
+- name: "Debug - Database Settings"
+  debug:
+    msg:
+      - "Database Name .......................... {{ db2_dbname }}"
+      - "4K Device Support ...................... {{ db2_4k_device_support }}"
+      - "Table Organization ..................... {{ db2_table_org }}"
+      - "TLS Version ............................ {{ tls_version }}"
+      - "Workload ............................... {{ db2_workload }}"
+
+- name: "Debug - Workload Manager Settings"
+  debug:
+    msg:
+      - "WLM Enabled ............................ {{ db2_wlm_enabled }}"
+      - "WLM Admission Control .................. {{ db2_wlm_admission_ctrl }}"
+      - "WLM Dispatcher ......................... {{ db2_wlm_dispatcher }}"
+      - "WLM CPU Limit .......................... {{ db2_wlm_cpu_limit }}"
+  when: db2_use_helm_operator | bool
+
+- name: "Debug - Resources"
+  debug:
+    msg:
+      - "CPU Request ............................ {{ db2_cpu_requests }}"
+      - "CPU Limit .............................. {{ db2_cpu_limits }}"
+      - "Memory Request ......................... {{ db2_memory_requests }}"
+      - "Memory Limit ........................... {{ db2_memory_limits }}"
+      - "Ephemeral Storage Request .............. {{ db2_ephemeral_storage_requests }}"
+      - "Ephemeral Storage Limit ................ {{ db2_ephemeral_storage_limits }}"
+
+- name: "Debug - Storage"
+  debug:
+    msg:
+      - "Meta ................................... {{ db2_meta_storage_class }} - {{ db2_meta_storage_size }} @ {{ db2_meta_storage_accessmode }}"
+      - "Data ................................... {{ db2_data_storage_class }} - {{ db2_data_storage_size }} @ {{ db2_data_storage_accessmode }}"
+      - "Backup ................................. {{ db2_backup_storage_class }} - {{ db2_backup_storage_size }} @ {{ db2_backup_storage_accessmode }}"
+      - "Logs ................................... {{ db2_logs_storage_class }} - {{ db2_logs_storage_size }} @ {{ db2_logs_storage_accessmode }}"
+      - "Temp ................................... {{ db2_temp_storage_class }} - {{ db2_temp_storage_size }} @ {{ db2_temp_storage_accessmode }}"
+      - "Archive Logs ............................{{ db2_archivelogs_storage_class }} - {{ db2_archivelogs_storage_size }} @ {{ db2_archivelogs_storage_accessmode }}"
+      - "Audit Logs ..............................{{ db2_audit_logs_storage_class }} - {{ db2_audit_logs_storage_size }} @ {{ db2_audit_logs_storage_accessmode }}"
+
+# Lookup db2 operator group
+- name: "Check if operator group is present in {{ db2_namespace }} namespace already"
+  kubernetes.core.k8s_info:
+    namespace: "{{ db2_namespace }}"
+    kind: OperatorGroup
+  register: db2_og_info
+
+# Check if db2_channel is avaialble in the catalog and is fetched correctly
+- name: Debug DB2 upgrade channel
+  when: not (db2_use_helm_operator | default(false) | bool)
+  ansible.builtin.debug:
+    msg:
+      - "Db2 Channel (check if default got fetched from CLI)............................ {{ db2_channel }}"
+
+# Load catalog metadata as additional fallback (if CLI didn't set it)
+- name: "Determine Version of Maximo Operator Catalog"
+  include_tasks: "{{ role_path }}/../../common_tasks/determine-ibmcatalog-tag.yml"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_channel is not defined or db2_channel == ""
+
+- name: Load Catalog Metadata for db2_channel
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_channel is not defined or db2_channel == ""
+    - catalog_tag is defined and catalog_tag != ""
+  block:
+    - ibm.mas_devops.get_catalog_info:
+        mas_catalog_version: "{{ catalog_tag }}"
+      register: _mas_catalog
+
+    - name: "Set db2_channel from catalog metadata"
+      when: _mas_catalog.db2_channel_default is defined
+      set_fact:
+        db2_channel: "{{ _mas_catalog.db2_channel_default }}"
+
+# Look up the default channel for the db2u-operator package manifest
+- name: Lookup db2u-operator packagemanifest
+  kubernetes.core.k8s_info:
+    api_version: packages.operators.coreos.com/v1
+    kind: PackageManifest
+    name: db2u-operator
+    namespace: "{{ ibm_common_services_namespace }}"
+  register: db2u_manifest_info
+  until: db2u_manifest_info.resources[0].status.defaultChannel is defined
+  retries: 60 # Approximately 30 minutes before we give up
+  delay: 30 # seconds
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_channel is not defined or db2_channel == ""
+
+  # Rotate DB2 Channel by day of the week
+- name: "Select DB2 channel based on day of the week"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_channel is defined and db2_channel == "rotate"
+  set_fact:
+    db2_channel: "{{ rotate_db2_channel[ansible_date_time['weekday']] }}"
+  vars:
+    rotate_db2_channel:
+      Monday: "v120104.0"
+      Tuesday: "v120104.0"
+      Wednesday: "v110509.0"
+      Thursday: "v120104.0"
+      Friday: "v120104.0"
+      Saturday: "v110509.0"
+      Sunday: "v120104.0"
+
+- name: "Debug DB2 channel after rotation"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_channel is defined and db2_channel != ""
+  ansible.builtin.debug:
+    msg:
+      - "DB2 Channel (after rotation check) ........ {{ db2_channel }}"
+
+- name: Set db2u-operator channel
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_channel is not defined or db2_channel == ""
+  ansible.builtin.set_fact:
+    db2_channel: "{{ db2u_manifest_info.resources[0].status.defaultChannel }}"
+
+# 5. Fail if required parameters are not set
+# -----------------------------------------------------------------------------
+- name: "Verify db2_channel is set"
+  when: not (db2_use_helm_operator | default(false) | bool)
+  assert:
+    that:
+      - db2_channel is defined and db2_channel != ""
+    fail_msg: "Unable to determine db2_channel from catalog"
+
+- name: Debug DB2 upgrade channel
+  when: not (db2_use_helm_operator | default(false) | bool)
+  ansible.builtin.debug:
+    msg:
+      - "Db2 Channel ............................ {{ db2_channel }}"
+
+# 6. Install a Db2u Operator
+# -----------------------------------------------------------------------------
+- name: "Create db2u Namespace"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/db2u_namespace.yaml"
+  register: _db2_namespace_result
+
+- name: "Debug - Operator Installation Method"
+  debug:
+    msg:
+      - "Use Helm Operator ...................... {{ db2_use_helm_operator | default(false) }}"
+
+- name: Set 'ibm-registry' secret content
+  no_log: true
+  vars:
+    entitledAuthStr: "{{ registry_user }}:{{ ibm_entitlement_key }}"
+    entitledAuth: "{{ entitledAuthStr | b64encode }}"
+    content:
+      - '{"auths":{"{{ registry }}/{{ db2_registry_repo }}":{"username":"{{ registry_user }}","password":"{{ ibm_entitlement_key }}","email":"{{ registry_user }}","auth":"{{ entitledAuth }}"}'
+      - "}"
+      - "}"
+  set_fact:
+    new_secret: "{{ content | join('') }}"
+
+- name: "Debug - ansible_version"
+  debug:
+    msg:
+      - "ansible_version.full ...................... {{ ansible_version.full }}"
+
+# Note: We use "new_secret | to_json " because older versions of Ansible create
+# invalid json representations containing single quotes
+# However, in newer versions of Ansible to_json returns an object, which can't be passed to b64encode
+- name: "Generate docker secret (old Ansible versions)"
+  when: ansible_version.full is version_compare('2.20', '<')
+  set_fact:
+    dockerconfigjsonB64: "{{ new_secret | to_json | b64encode }}"
+
+- name: "Generate docker secret (new Ansible versions)"
+  when: ansible_version.full is version_compare('2.20', '>=')
+  set_fact:
+    dockerconfigjsonB64: "{{ new_secret | b64encode }}"
+
+- name: "Generate 'ibm-registry' secret"
+  no_log: true
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Secret
+      type: kubernetes.io/dockerconfigjson
+      metadata:
+        name: ibm-registry
+        namespace: "{{ db2_namespace }}"
+      data:
+        .dockerconfigjson: "{{ dockerconfigjsonB64 }}"
+  register: secretUpdateResult
+
+- name: "Delete old db2 subscription, operand request and csv from {{ ibm_common_services_namespace }}"
+  include_tasks: "tasks/delete_db2_operand_request.yml"
+
+- name: "Install DB2 Operator - Helm-based method"
+  when: db2_use_helm_operator | default(false) | bool
+  block:
+    - name: "Clean up old webhook configurations from previous installations"
+      kubernetes.core.k8s:
+        api_version: admissionregistration.k8s.io/v1
+        kind: "{{ item.kind }}"
+        name: "{{ item.name }}"
+        state: absent
+      loop:
+        - { kind: "MutatingWebhookConfiguration", name: "db2-database-operator-mutating-webhook-configuration-{{ db2_namespace }}" }
+        - { kind: "ValidatingWebhookConfiguration", name: "db2-database-operator-validating-webhook-configuration-{{ db2_namespace }}" }
+      ignore_errors: yes
+
+    - name: "Install DB2 CRDs for helm-based operator"
+      kubernetes.core.k8s:
+        apply: yes
+        template: "templates/crds/db2uCRDs.yml.j2"
+      register: crd_install_result
+
+    - name: "Apply helm-based DB2 operator manifests"
+      kubernetes.core.k8s:
+        apply: yes
+        template: "templates/db2_helm_operator.yml.j2"
+      register: helm_operator_result
+
+    - name: "Wait for DB2 operator deployment to be ready"
+      kubernetes.core.k8s_info:
+        api_version: apps/v1
+        kind: Deployment
+        name: "db2-database-operator-controller-manager"
+        namespace: "{{ db2_namespace }}"
+      register: operator_deployment
+      until:
+        - operator_deployment.resources is defined
+        - operator_deployment.resources | length > 0
+        - operator_deployment.resources[0].status is defined
+        - operator_deployment.resources[0].status.readyReplicas is defined
+        - operator_deployment.resources[0].status.readyReplicas == operator_deployment.resources[0].status.replicas
+      retries: 30 # ~15 minutes
+      delay: 30
+
+    - name: "Debug DB2 operator deployment readiness"
+      debug:
+        msg:
+          - "DB2 operator deployment found ........ {{ operator_deployment.resources | length if operator_deployment.resources is defined else 0 }}"
+          - "DB2 operator ready replicas ........... {{ operator_deployment.resources[0].status.readyReplicas | default(0) if (operator_deployment.resources is defined and operator_deployment.resources | length > 0 and operator_deployment.resources[0].status is defined) else 0 }}"
+          - "DB2 operator desired replicas ......... {{ operator_deployment.resources[0].status.replicas | default(0) if (operator_deployment.resources is defined and operator_deployment.resources | length > 0 and operator_deployment.resources[0].status is defined) else 0 }}"
+
+    - name: "Wait for DB2 operator webhook service to exist"
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Service
+        name: "db2-database-operator-webhook-service"
+        namespace: "{{ db2_namespace }}"
+      register: db2_operator_webhook_service
+      until:
+        - db2_operator_webhook_service.resources is defined
+        - db2_operator_webhook_service.resources | length > 0
+      retries: 30 # ~15 minutes
+      delay: 10
+
+    - name: "Debug DB2 operator webhook service"
+      debug:
+        msg:
+          - "Webhook service found ................ {{ db2_operator_webhook_service.resources | length if db2_operator_webhook_service.resources is defined else 0 }}"
+          - "Webhook service name ................. {{ db2_operator_webhook_service.resources[0].metadata.name | default('<missing>') if (db2_operator_webhook_service.resources is defined and db2_operator_webhook_service.resources | length > 0) else '<missing>' }}"
+          - "Webhook service namespace ............ {{ db2_operator_webhook_service.resources[0].metadata.namespace | default('<missing>') if (db2_operator_webhook_service.resources is defined and db2_operator_webhook_service.resources | length > 0) else '<missing>' }}"
+
+    - name: "Wait for DB2 operator webhook endpoints to exist"
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Endpoints
+        name: "db2-database-operator-webhook-service"
+        namespace: "{{ db2_namespace }}"
+      register: db2_operator_webhook_endpoints
+      until:
+        - db2_operator_webhook_endpoints.resources is defined
+        - db2_operator_webhook_endpoints.resources | length > 0
+        - db2_operator_webhook_endpoints.resources[0].subsets is defined
+        - db2_operator_webhook_endpoints.resources[0].subsets | length > 0
+      retries: 30 # ~15 minutes
+      delay: 10
+
+    - name: "Debug DB2 operator webhook endpoints"
+      debug:
+        msg:
+          - "Webhook endpoints found .............. {{ db2_operator_webhook_endpoints.resources | length if db2_operator_webhook_endpoints.resources is defined else 0 }}"
+          - "Webhook endpoint subsets ............. {{ db2_operator_webhook_endpoints.resources[0].subsets | length if (db2_operator_webhook_endpoints.resources is defined and db2_operator_webhook_endpoints.resources | length > 0 and db2_operator_webhook_endpoints.resources[0].subsets is defined) else 0 }}"
+
+- name: "Install DB2 Operator - Subscription-based method"
+  when: not (db2_use_helm_operator | default(false) | bool)
+  block:
+    - name: "Create Db2 Universal Operator Subscription in {{ db2_namespace }} namespace"
+      ibm.mas_devops.apply_subscription:
+        namespace: "{{ db2_namespace }}"
+        package_name: db2u-operator
+        package_channel: "{{ db2_channel }}"
+      register: subscription
+
+# 7. Get the cluster subdomain to be used for the certificate and route creation
+# -----------------------------------------------------------------------------
+- name: "Get cluster subdomain"
+  kubernetes.core.k8s_info:
+    api_version: config.openshift.io/v1
+    kind: Ingress
+    name: cluster
+  register: _cluster_subdomain
+
+# 8. Create self-signed certificate for Db2u SSL
+# -----------------------------------------------------------------------------
+- name: "Create internal CA certificate issuer"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/certs/ca_issuer.yml.j2"
+  register: createCaIssuer
+
+- name: "Create and wait for CA certificate"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/certs/ca_certificate.yml.j2"
+    wait: yes
+    wait_timeout: 600 #10 minutes
+    wait_condition:
+      type: Ready
+      status: True
+  register: createCaCert
+
+- name: "Create certificate issuer"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/certs/issuer.yml.j2"
+  register: createIssuer
+
+- name: "Create db2u certificate"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/certs/certificate.yml.j2"
+  register: createCertificate
+
+# 9. Wait until the appropriate DB2 CRD is available
+# -----------------------------------------------------------------------------
+- name: "Wait until the Db2uInstance CRD is available"
+  when: (db2_use_helm_operator | default(false) | bool) or (db2u_kind | default('db2ucluster') == 'db2uinstance')
+  include_tasks: "{{ role_path }}/../../common_tasks/wait_for_crd.yml"
+  vars:
+    crd_name: "db2uinstances.db2u.databases.ibm.com"
+
+- name: "Wait until the Db2uCluster CRD is available (subscription-based operator)"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2u_kind | default('db2ucluster') == 'db2ucluster'
+  include_tasks: "{{ role_path }}/../../common_tasks/wait_for_crd.yml"
+  vars:
+    crd_name: "db2uclusters.db2u.databases.ibm.com"
+
+# 10. Get information from the db2u-release ConfigMap
+# -----------------------------------------------------------------------------
+# if db2_version is not set, then we define it based on the latest version supported by the db2u-license-keys secret
+# Starting with s11.5.8.0-cn3, the 's' prefix is removed in db2u-license-keys, we are recommeded to use db2u-release configmap.
+- block:
+    - name: "Wait until the db2u-release configmap is available"
+      no_log: true
+      kubernetes.core.k8s_info:
+        api_version: v1
+        name: db2u-release
+        namespace: "{{ db2_namespace }}"
+        kind: ConfigMap
+      register: db2_release_info
+      retries: 20 # ~approx 10 minutes before we give up waiting for the CRD to be created
+      delay: 30 # seconds
+      until:
+        - db2_release_info.resources is defined
+        - db2_release_info.resources | length > 0
+        - db2_release_info.resources[0].data is defined
+        - db2_release_info.resources[0].data | length > 0
+
+    - name: Set db2u-release configmap content
+      no_log: true
+      set_fact:
+        db2_releases_content: "{{ db2_release_info.resources[0].data.json | from_json }}"
+
+    - name: Debug DB2 Available versions
+      ansible.builtin.debug:
+        msg:
+          - "Available versions .................... {{ db2_releases_content.databases.db2u.keys() | list }}"
+
+    - name: Extract major version from channel
+      set_fact:
+        db2_major_version: "{{ db2_channel | regex_replace('^v(\\d{2})(\\d+).*', '\\1') }}"
+
+    - name: Debug extracted version
+      ansible.builtin.debug:
+        msg:
+          - "DB2 Channel ........................... {{ db2_channel }}"
+          - "Extracted Major Version ............... {{ db2_major_version }}"
+          - "Filter Pattern ........................ ^s{{ db2_major_version }}"
+
+    - name: Determine DB2 version based on channel
+      set_fact:
+        db2_version: >-
+          {{
+            (db2_releases_content.databases.db2u.keys()
+            | select('match', '^s' + db2_major_version)
+            | sort)
+            | last
+          }}
+      when:
+        - (db2_releases_content.databases.db2u.keys() | select('match', '^s' + db2_major_version) | list | length) > 0
+
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_version is not defined or db2_version == ""
+
+# 11. Fail if required parameters are not set
+# -----------------------------------------------------------------------------
+- name: "Verify db2_channel and db2_version set"
+  when: not (db2_use_helm_operator | default(false) | bool)
+  assert:
+    that:
+      - db2_channel is defined and db2_channel != ""
+      - db2_version is defined and db2_version != ""
+    fail_msg: "Unable to determine db2_channel and/or db2_version"
+
+- name: Debug DB2 upgrade channel and version
+  when: not (db2_use_helm_operator | default(false) | bool)
+  ansible.builtin.debug:
+    msg:
+      - "Db2 Channel ............................ {{ db2_channel }}"
+      - "Db2 Version ............................ {{ db2_version }}"
+
+# 11a. Read and encode license file if provided
+# -----------------------------------------------------------------------------
+- name: "Read and encode Db2 license file"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2_license_file is defined
+    - db2_license_file != ""
+  block:
+    - name: "Check if license file exists"
+      ansible.builtin.stat:
+        path: "{{ db2_license_file }}"
+      register: license_file_stat
+
+    - name: "Fail if license file path provided but file does not exist"
+      ansible.builtin.fail:
+        msg: "License file not found at: {{ db2_license_file }}"
+      when: not license_file_stat.stat.exists
+
+    - name: "Read license file content"
+      ansible.builtin.slurp:
+        src: "{{ db2_license_file }}"
+      register: license_file_content
+
+    - name: "Set encoded license fact"
+      ansible.builtin.set_fact:
+        db2_license_encoded: "{{ license_file_content.content }}"
+
+    - name: "Debug license file information"
+      ansible.builtin.debug:
+        msg:
+          - "License file path ...................... {{ db2_license_file }}"
+          - "License file exists .................... {{ license_file_stat.stat.exists }}"
+          - "License encoded (first 50 chars) ....... {{ db2_license_encoded[:50] }}..."
+
+# 12. Rotate DB2U_KIND by day of the week
+# -----------------------------------------------------------------------------
+- name: "Select Db2u kind based on day of the week"
+  when: db2u_kind is defined and db2u_kind == "rotate"
+  set_fact:
+    db2u_kind: "{{ rotate_db2u_kind[ansible_facts['date_time']['weekday']] }}"
+  vars:
+    rotate_db2u_kind:
+      Monday: "db2uinstance"
+      Tuesday: "db2ucluster"
+      Wednesday: "db2uinstance"
+      Thursday: "db2ucluster"
+      Friday: "db2uinstance"
+      Saturday: "db2ucluster"
+      Sunday: "db2uinstance"
+
+- name: "Debug DB2U_KIND after rotation"
+  when: db2u_kind is defined and db2u_kind != ""
+  ansible.builtin.debug:
+    msg:
+      - "DB2U_KIND (after rotation check) .......... {{ db2u_kind }}"
+
+# 13. Display deprecation notice for Db2uCluster
+# -----------------------------------------------------------------------------
+- name: "Notice of deprecation of Db2uCluster"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2u_kind == "db2ucluster"
+  block:
+    - name: "Deprecation Notice: The Db2uCluster"
+      ansible.builtin.debug:
+        msg:
+          - "Deprecation Notice: The Db2uCluster resource is deprecated (replaced by Db2uInstance)."
+          - "This Ansible collection will retain support for Db2uCluster until it's eventual EOL."
+
+# 13. Lookup db2 instance to see if it exists already
+# -----------------------------------------------------------------------------
+- name: "See if db2u instance already exists (Db2uInstance)"
+  when: (db2_use_helm_operator | default(false) | bool) or (db2u_kind | default('db2ucluster') == 'db2uinstance')
+  kubernetes.core.k8s_info:
+    api_version: db2u.databases.ibm.com/v1
+    name: "{{ db2_instance_name | lower }}"
+    namespace: "{{db2_namespace}}"
+    kind: Db2uInstance
+  register: initial_db2_instance_lookup
+
+- name: "See if db2u instance already exists (Db2uCluster)"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2u_kind | default('db2ucluster') == 'db2ucluster'
+  kubernetes.core.k8s_info:
+    api_version: db2u.databases.ibm.com/v1
+    name: "{{ db2_instance_name | lower }}"
+    namespace: "{{db2_namespace}}"
+    kind: Db2uCluster
+  register: initial_db2_cluster_lookup
+
+# 13. Read LDAP searcher password from secret if LDAP is configured (helm operator only)
+# -----------------------------------------------------------------------------
+- name: "Read LDAP searcher password from secret"
+  when:
+    - db2_use_helm_operator | default(false) | bool
+    - db2_ldap_configmap is defined
+    - db2_ldap_configmap != ""
+    - db2_ldap_searcher_password_secret is defined
+    - db2_ldap_searcher_password_secret != ""
+  block:
+    - name: "Lookup LDAP searcher password secret"
+      kubernetes.core.k8s_info:
+        api_version: v1
+        kind: Secret
+        name: "{{ db2_ldap_searcher_password_secret }}"
+        namespace: "{{ db2_namespace }}"
+      register: _ldap_searcher_secret
+      failed_when:
+        - _ldap_searcher_secret.resources is not defined or (_ldap_searcher_secret.resources | length == 0)
+
+    - name: "Extract LDAP searcher password from secret"
+      set_fact:
+        db2_ldap_searcher_password: "{{ _ldap_searcher_secret.resources[0].data[db2_ldap_searcher_password_key] | b64decode }}"
+      when:
+        - _ldap_searcher_secret.resources is defined
+        - _ldap_searcher_secret.resources | length > 0
+        - _ldap_searcher_secret.resources[0].data is defined
+        - _ldap_searcher_secret.resources[0].data[db2_ldap_searcher_password_key] is defined
+
+# 14. Strict validation: Ensure DB2U_KIND matches existing deployment
+# -----------------------------------------------------------------------------
+- name: "Set detected deployment type"
+  when: not (db2_use_helm_operator | default(false) | bool)
+  set_fact:
+    detected_db2u_kind: "{{ 'db2ucluster' if (initial_db2_cluster_lookup.resources is defined and initial_db2_cluster_lookup.resources | length == 1) else 'db2uinstance' }}"
+
+- name: "Debug deployment type information"
+  when: not (db2_use_helm_operator | default(false) | bool)
+  ansible.builtin.debug:
+    msg:
+      - "Requested DB2U_KIND .................... {{ db2u_kind }}"
+      - "Detected deployment type ............... {{ detected_db2u_kind }}"
+      - "Existing Db2uCluster found ............. {{ (initial_db2_cluster_lookup.resources is defined and initial_db2_cluster_lookup.resources | length == 1) | string }}"
+
+- name: "Validate DB2U_KIND matches existing deployment (strict mode)"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - initial_db2_cluster_lookup.resources is defined
+    - initial_db2_cluster_lookup.resources | length == 1
+  assert:
+    that:
+      - db2u_kind == detected_db2u_kind
+    fail_msg: |
+      DB2U_KIND MISMATCH DETECTED!
+
+      Requested DB2U_KIND: {{ db2u_kind }}
+      Existing deployment: {{ detected_db2u_kind }}
+      Instance name:       {{ db2_instance_name }}
+      Namespace:           {{ db2_namespace }}
+
+      ERROR: Cannot change deployment type for existing Db2 instance.
+
+      RESOLUTION:
+      - To manage existing Db2uCluster: Set DB2U_KIND=db2ucluster
+      - To deploy new Db2uInstance: Use a different instance name
+
+# 15. Patch LDAP ConfigMap with db2u-ldap-config.json (DB2 12 / Operator v2.0.0)
+# Replaces deprecated userGroup/adminGroup CRD fields with ConfigMap-based JSON approach.
+# GSS Plugin (securityPlugin: gss) + Transparent LDAP (transparentLdap: true) read this file.
+# See: https://www.ibm.com/docs/en/db2/12.1?topic=ldap-setting-up-db2-operator-version-2
+# -----------------------------------------------------------------------------
+- name: "Patch LDAP ConfigMap with db2u-ldap-config.json"
+  when:
+    - db2_use_helm_operator | default(false) | bool
+    - db2_ldap_configmap is defined
+    - db2_ldap_configmap != ""
+    - db2_ldap_config_json is defined
+    - db2_ldap_config_json != ""
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: "{{ db2_ldap_configmap }}"
+        namespace: "{{ db2_namespace }}"
+      data:
+        db2u-ldap-config.json: "{{ db2_ldap_config_json }}"
+
+- name: "Create db2 instance (Db2uInstance)"
+  when: db2_use_helm_operator | default(false) | bool
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/db2uinstance.yml.j2"
+
+- name: "Deploy Db2uInstance (subscription-based)"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2u_kind == "db2uinstance"
+  include_tasks: tasks/db2uinstance.yml
+
+- name: "Deploy Db2uCluster (subscription-based)"
+  when:
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2u_kind == "db2ucluster"
+  include_tasks: tasks/db2ucluster.yml
+
+
+# 18. Set db2 instance timezone
+# -----------------------------------------------------------------------------
+- name: "Set db2 instance timezone"
+  include_tasks: "tasks/install/setup_timezone.yml"
+  when:
+    - db2_timezone is defined
+    - db2_timezone != ""
+    - not (db2_use_helm_operator | default(false) | bool)
+    - db2u_kind == "db2ucluster"
+
+# 18. Wait for the cluster/instance to be ready (helm path only — subscription path waits inside tasks/db2uinstance.yml)
+# -----------------------------------------------------------------------------
+- name: "Wait for db2u instance to be ready (Db2uInstance - 5m delay)"
+  when: db2_use_helm_operator | default(false) | bool
+  kubernetes.core.k8s_info:
+    api_version: db2u.databases.ibm.com/v1
+    name: "{{ db2_instance_name | lower }}"
+    namespace: "{{db2_namespace}}"
+    kind: Db2uInstance
+  register: db2_instance_lookup
+  until:
+    - db2_instance_lookup.resources is defined
+    - db2_instance_lookup.resources | length == 1
+    - db2_instance_lookup.resources[0].status is defined
+    - db2_instance_lookup.resources[0].status.state is defined
+    - db2_instance_lookup.resources[0].status.state == "Ready"
+  retries: 24 # Approximately 2 hours before we give up
+  delay: 300 # 5 minutes (TODO: make this configurable)
+
+# 18b. Enable the adaptive workload manager (helm path only)
+# -----------------------------------------------------------------------------
+- name: "Enable Db2 adaptive workload manager"
+  include_tasks: "tasks/install/setup_wlm.yml"
+  when:
+    - db2_use_helm_operator | default(false) | bool
+    - db2_wlm_enabled | default(true) | bool
+
+# 19. Configure a public route for Db2
+# -----------------------------------------------------------------------------
+- name: Lookup db2u Engn Service
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Service
+    name: "c-{{db2_instance_name | lower}}-db2u-engn-svc"
+    namespace: "{{db2_namespace}}"
+  register: _db2_instance_engn_svc
+  until:
+    - _db2_instance_engn_svc.resources[0] is defined
+  retries: 15 # approx 5 minutes before we give up
+  delay: 20 # seconds
+
+- name: Lookup db2u TLS certificates
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Secret
+    name: "db2u-certificate-{{db2_instance_name}}"
+    namespace: "{{db2_namespace}}"
+  register: _db2_instance_certificates
+
+- name: Set Db2u certificates as Facts
+  set_fact:
+    db2_ca_pem: "{{ _db2_instance_certificates.resources[0].data['ca.crt'] | b64decode }}"
+    db2_tls_crt: "{{ _db2_instance_certificates.resources[0].data['tls.crt'] | b64decode }}"
+    db2_tls_key: "{{ _db2_instance_certificates.resources[0].data['tls.key'] | b64decode }}"
+  when:
+    - _db2_instance_certificates is defined
+    - (_db2_instance_certificates.resources | length > 0)
+
+- name: Set Db2u TLS port
+  set_fact:
+    db2_tls_serviceport: "{{item.targetPort}}"
+  when: "item.name == 'ssl-server'"
+  loop: "{{_db2_instance_engn_svc.resources[0].spec.ports}}"
+
+- name: "Create dedicated route: db2u-{{ db2_instance_name }}-tls-route"
+  kubernetes.core.k8s:
+    apply: yes
+    template: "templates/tlsroute.yml.j2"
+
+- name: Lookup existing db2u-tls-route
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Route
+    name: "db2u-tls-route"
+    namespace: "{{db2_namespace}}"
+  register: _db2_tls_route
+
+# delete existing db2u-tls-route if that exists and matches with the same host/location from route created by previous step.
+# that way we ensure that clean up should only happen if there's a conflicting route present.
+- name: Clean up db2u-tls-route if needed
+  vars:
+    expected_host: "{{db2_instance_name | lower }}-{{db2_namespace}}.{{_cluster_subdomain.resources[0].spec.domain}}"
+  when:
+    - _db2_tls_route.resources | length > 0
+    - _db2_tls_route.resources[0].spec.host == expected_host
+  kubernetes.core.k8s:
+    api_version: v1
+    kind: Route
+    name: "db2u-tls-route"
+    namespace: "{{db2_namespace}}"
+    state: absent
+
+
+## 20. create an LDAP user if db2_ldap_username specified
+# -----------------------------------------------------------------------------
+- name: Create LDAP user if username and password is provided
+  include_tasks: tasks/install/create_ldap_user.yml
+  when:
+    - db2_ldap_username is defined
+    - db2_ldap_username != ""
+    - db2_ldap_password is defined
+    - db2_ldap_password != ""
+    - db2_rotate_password == false
+
+- name: "Debug - LDAP Configuration"
+  debug:
+    msg:
+      - "LDAP Username .......................... {{ db2_ldap_username | default('<undefined>', true) }}"
+      - "Rotate Password ........................ {{ db2_rotate_password | ternary('*********', '<undefined>') }}"
+
+# 21. Rotate db2 ldap password
+# -----------------------------------------------------------------------------
+- name: Rotate Db2 LDAP password if db2_rotate_password is True and username is provided
+  include_tasks: tasks/install/rotate_ldap_user_password.yml
+  when:
+    - db2_ldap_username is defined
+    - db2_ldap_username != ""
+    - db2_rotate_password == true
+
+# 22. Generate a JdbcCfg for MAS configuration
+# -----------------------------------------------------------------------------
+- include_tasks: tasks/install/suite_jdbccfg.yml
+  when:
+    - mas_instance_id is defined
+    - mas_instance_id != ""
+    - mas_config_dir is defined
+    - mas_config_dir != ""

@@ -1,0 +1,85 @@
+---
+# 1. Check for undefined properties that do not have a default
+# -----------------------------------------------------------------------------
+- name: "Fail if cluster_type is not provided"
+  assert:
+    that: cluster_type is defined and cluster_type != ""
+    fail_msg: "cluster_type property is required"
+
+- name: "Fail if cluster_name is not provided"
+  when: cluster_type != "roks-vpc-setup"
+  assert:
+    that: cluster_name is defined and cluster_name != ""
+    fail_msg: "cluster_name property is required"
+
+- name: "Fail if roks_vpc_name is not provided"
+  when: cluster_type == "roks-vpc-setup"
+  assert:
+    that: roks_vpc_name is defined and roks_vpc_name != ""
+    fail_msg: "roks_vpc_name property is required"
+
+- name: "Backwards compatability for 'quickburn' cluster type"
+  when: cluster_type == "quickburn"
+  set_fact:
+    cluster_type: "fyre"
+
+- name: "Fail if cluster type is not supported"
+  assert:
+    that: cluster_type is in supported_cluster_types
+    fail_msg: "cluster_type '{{ cluster_type }}' property is not supported by this role"
+
+- name: "Fail if no OCP version is provided"
+  when: cluster_type != "roks-vpc-setup"
+  assert:
+    that: ocp_version is defined and ocp_version != ""
+    fail_msg: "ocp_version is required"
+
+# Service Mesh 3.4+ is only supported on OpenShift 4.20 and later, so when it is going to be
+# installed the rotation is restricted to releases that support it
+- name: "Select ocp version based on day of the week."
+  when:
+    - cluster_type != "roks-vpc-setup"
+    - ocp_version == "rotate"
+  set_fact:
+    ocp_version: "{{ (rotate_ocp_version_servicemesh if install_service_mesh else rotate_ocp_version)[ansible_date_time['weekday']] ~ ('_openshift' if cluster_type in ['roks', 'roks-vpc'] else '') }}"
+  vars:
+    rotate_ocp_version:
+      # Test supported LTS releases (4.21, 4.20, 4.18, 4.16)
+      Monday: "4.20"
+      Tuesday: "4.21"
+      Wednesday: "4.18"
+      Thursday: "4.20"
+      Friday: "4.22"
+      Saturday: "4.18"
+      # Test supported Non-TLS releases once (4.19)
+      Sunday: "4.19"
+    rotate_ocp_version_servicemesh:
+      Monday: "4.20"
+      Tuesday: "4.21"
+      Wednesday: "4.22"
+      Thursday: "4.20"
+      Friday: "4.22"
+      Saturday: "4.21"
+      Sunday: "4.20"
+
+- name: "Fail if the ocp version does not support Service Mesh"
+  when:
+    - cluster_type != "roks-vpc-setup"
+    - install_service_mesh
+    - ocp_version != "default"
+  assert:
+    that: (ocp_version | regex_search('^[0-9]+\.[0-9]+')) is version(servicemesh_min_ocp_version, '>=')
+    fail_msg: >-
+      Service Mesh requires OpenShift {{ servicemesh_min_ocp_version }} or later, but ocp_version is '{{ ocp_version }}'.
+      Use a newer OpenShift version, or do not install Service Mesh on this cluster.
+
+- name: "Set default OCP version"
+  when:
+    - cluster_type != "roks-vpc-setup"
+    - ocp_version == "default"
+  set_fact:
+    ocp_version: "{{ default_ocp_version ~ ('_openshift' if cluster_type in ['roks', 'roks-vpc'] else '') }}"
+
+# 2. Run the provision
+# -----------------------------------------------------------------------------
+- include_tasks: "tasks/providers/{{ cluster_type }}/provision_{{ cluster_type }}.yml"

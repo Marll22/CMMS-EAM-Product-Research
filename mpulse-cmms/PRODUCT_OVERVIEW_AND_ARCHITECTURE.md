@@ -1,6 +1,6 @@
 # MPulse CMMS (MPACT CMMS) — Product Overview & Architecture
 
-**Target @Marll22 Repository:** *(No public GitHub fork yet — staged in `/workspace/cmms-product-research/mpulse-cmms/`)*
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `mpulse-cmms/`
 **Category:** Cloud & On-Premise CMMS / Maintenance Management Software
 **Primary Industries:** Manufacturing, Facilities, Fleet, Healthcare, Government, Agriculture
 

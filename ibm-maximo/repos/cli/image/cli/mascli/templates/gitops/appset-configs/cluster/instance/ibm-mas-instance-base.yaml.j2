@@ -1,0 +1,98 @@
+merge-key: "{{ ACCOUNT_ID }}/{{ CLUSTER_ID }}/{{ MAS_INSTANCE_ID }}"
+
+account:
+  id: {{ ACCOUNT_ID }}
+
+region:
+  id: {{ REGION_ID }}
+
+cluster:
+  id: {{ CLUSTER_ID }}
+  url: {{ CLUSTER_URL }}
+
+instance:
+  id: {{ MAS_INSTANCE_ID }}
+
+sm:
+  aws_access_key_id: "<path:{{ SECRETS_PATH }}:{{ACCOUNT_ID}}/{{CLUSTER_ID}}/aws#sm_aws_access_key_id>"
+  aws_secret_access_key: "<path:{{ SECRETS_PATH }}:{{ACCOUNT_ID}}/{{CLUSTER_ID}}/aws#sm_aws_secret_access_key>"
+{% if CUSTOM_LABELS is defined and CUSTOM_LABELS !='' %}
+custom_labels:
+  {{ CUSTOM_LABELS | indent(2) }}
+{% endif %}
+
+{% if ARGOCLUSTER_INSTANCE is defined and ARGOCLUSTER_INSTANCE !='' %}
+argocluster_instance: {{ ARGOCLUSTER_INSTANCE }}
+{% endif %}
+
+{% if APPLICATION_ADMIN_SERVICE_ACCOUNT_NAME is defined and APPLICATION_ADMIN_SERVICE_ACCOUNT_NAME !='' or APPLICATION_ADMIN_SERVICE_ACCOUNT_NAMESPACE is defined and APPLICATION_ADMIN_SERVICE_ACCOUNT_NAMESPACE !='' %}
+application_admin_service_account:
+{%- if APPLICATION_ADMIN_SERVICE_ACCOUNT_NAME is defined and APPLICATION_ADMIN_SERVICE_ACCOUNT_NAME !='' %}
+  name: {{ APPLICATION_ADMIN_SERVICE_ACCOUNT_NAME }}
+{%- endif %}
+{%- if APPLICATION_ADMIN_SERVICE_ACCOUNT_NAMESPACE is defined and APPLICATION_ADMIN_SERVICE_ACCOUNT_NAMESPACE !='' %}
+  namespace: {{ APPLICATION_ADMIN_SERVICE_ACCOUNT_NAMESPACE }}
+{%- endif %}
+{% endif %}
+
+{% if MAS_WIPE_MONGO_DATA == 'true' %}
+mas_wipe_mongo_data: true
+{% else %}
+mas_wipe_mongo_data: false
+{% endif %}
+
+{% if ALLOW_LIST is defined and ALLOW_LIST != '' %}
+allow_list:
+  ips: {{ ALLOW_LIST }}
+{% endif %}
+
+{% if ADDITIONAL_VPN is defined and ADDITIONAL_VPN != '' %}
+additional_vpn: {{ ADDITIONAL_VPN }}
+{% endif %}
+
+{% if LAST_DEPLOYMENT_REQUESTER_EMAIL is defined and LAST_DEPLOYMENT_REQUESTER_EMAIL != '' %}
+last_deployment_requester_email: {{ LAST_DEPLOYMENT_REQUESTER_EMAIL }}
+{% endif %}
+
+{% if APPLICATION_CONFIGURATION is defined and APPLICATION_CONFIGURATION != '' %}
+application_configuration: {{ APPLICATION_CONFIGURATION }}
+{% endif %}
+
+use_postdelete_hooks: {{ USE_POSTDELETE_HOOKS }}
+{% if ADDITIONAL_RESOURCES_INSTANCES is defined and ADDITIONAL_RESOURCES_INSTANCES != '' %}
+additional_resources:
+{%- set instances_yaml = ADDITIONAL_RESOURCES_INSTANCES | toYaml | to_nice_yaml(indent=2) %}
+  instances:
+{{ instances_yaml | indent(4, first=True) }}
+{% endif %}
+
+{% if EXTENSIONS is defined and EXTENSIONS != '' %}
+extensions: {{ EXTENSIONS }}
+{% endif %}
+
+{% if IS_NON_SHARED_CLUSTER is defined and IS_NON_SHARED_CLUSTER == 'true' %}
+nonshared_cluster: true
+{% if ENHANCED_DR is defined and ENHANCED_DR != '' %}
+enhanced_dr: {{ ENHANCED_DR }}
+{% endif %}
+{% endif %}
+
+{%- if MAS_CLI_IMAGE_REPO is defined and MAS_CLI_IMAGE_REPO != '' %}
+cli_image_repo: {{ MAS_CLI_IMAGE_REPO }}
+{%- endif %}
+
+{%- if PRODUCTION_DATABASE_ACCESS_TYPE is defined and PRODUCTION_DATABASE_ACCESS_TYPE != '' %}
+production_database_access:
+  type: {{ PRODUCTION_DATABASE_ACCESS_TYPE }}
+{%- endif %}
+
+{%- if FVT_GITOPS_ENABLED is defined and FVT_GITOPS_ENABLED == 'true' %}
+fvt_gitops:
+  enabled: true
+  # enabled_apps is auto-detected by gitops_suite from ibm-mas-masapp-*-install.yaml
+  # files in the instance directory ("suite" always included). Set fvt_gitops.enabled_apps
+  # explicitly in saas-envs to override and run only a targeted subset of test suites.
+  enabled_apps: "{{ FVT_GITOPS_ENABLED_APPS }}"
+  image_repo: "{{ FVT_GITOPS_IMAGE_REPO }}"
+  image_tag: "{{ FVT_GITOPS_IMAGE_TAG }}"
+{%- endif %}

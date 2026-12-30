@@ -1,0 +1,17 @@
+---
+# Nvidia gpu namespace
+gpu_namespace: "{{ lookup('env', 'GPU_NAMESPACE') | default('nvidia-gpu-operator', true) }}"
+
+# Set channel for install and updates (defaults based on OCP version if not specified: v25.3 for < 4.21, v26.3 for >= 4.21)
+gpu_channel: "{{ lookup('env', 'GPU_CHANNEL') }}"
+
+# GPU driver settings
+gpu_driver_version: "{{ lookup('env', 'GPU_DRIVER_VERSION') }}"
+gpu_driver_repository_path: "{{ lookup('env', 'GPU_DRIVER_REPOSITORY_PATH') | default('nvcr.io/nvidia', true) }}"
+
+# Variables for Node Feature Discovery Operator
+# NFD namespace
+nfd_namespace: "{{ lookup('env', 'NFD_NAMESPACE') | default('openshift-nfd', true) }}"
+
+# channel for nfd install and updates
+nfd_channel: "{{ lookup('env', 'NFD_CHANNEL') | default('stable', true) }}"

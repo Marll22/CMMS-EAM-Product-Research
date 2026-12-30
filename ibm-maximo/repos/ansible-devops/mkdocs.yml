@@ -1,0 +1,156 @@
+# mkdocs serve
+
+site_name: MAS DevOps Ansible Collection
+site_url: https://ibm-mas.github.io/ansible-devops
+
+repo_name: GitHub
+repo_url: https://github.com/ibm-mas/ansible-devops
+edit_uri: blob/master/docs/
+
+nav:
+  - "General Information":
+      - "Home": index.md
+      - "OLM Manual Install Plan Approvals": olm-manual-approvals.md
+  - "Playbooks":
+      - "OCP": playbooks/ocp.md
+      - 'Install Cloud Pak For Data': playbooks/cp4d.md
+      - "Install AI Service": playbooks/aiservice.md
+      - "Install Core": playbooks/mas-core.md
+      - "Add IoT": playbooks/mas-iot.md
+      - "Add Manage": playbooks/mas-manage.md
+      - "Add Monitor": playbooks/mas-monitor.md
+      - "Add Optimizer": playbooks/mas-optimizer.md
+      - "Add Predict": playbooks/mas-predict.md
+      - "Add Visual Inspection": playbooks/mas-visualinspection.md
+      - "Add Real Estate and Facilities": playbooks/mas-facilities.md
+      - "Update": playbooks/mas-update.md
+      - "Upgrade": playbooks/mas-upgrade.md
+      - "Backup and Restore": playbooks/backup-restore.md
+  - "Roles: OCP Mgmt":
+      - "ocp_cluster_monitoring": roles/ocp_cluster_monitoring.md
+      - "ocp_config": roles/ocp_config.md
+      - "ocp_deprovision": roles/ocp_deprovision.md
+      - "ocp_efs": roles/ocp_efs.md
+      - "ocp_github_oauth": roles/ocp_github_oauth.md
+      - "ocp_login": roles/ocp_login.md
+      - 'ocp_node_config': roles/ocp_node_config.md
+      - "ocp_provision": roles/ocp_provision.md
+      - "ocp_roks_upgrade_registry_storage": roles/ocp_roks_upgrade_registry_storage.md
+      - "ocp_upgrade": roles/ocp_upgrade.md
+      - "ocp_verify": roles/ocp_verify.md
+      - "servicemesh": roles/servicemesh.md
+      - "servicemesh_domain_config": roles/servicemesh_domain_config.md
+  - "Roles: Dependency Mgmt":
+      - "aws_bucket_access_point": roles/aws_bucket_access_point.md
+      - "aws_documentdb_user": roles/aws_documentdb_user.md
+      - "aws_policy": roles/aws_policy.md
+      - "aws_route53": roles/aws_route53.md
+      - "aws_user_creation": roles/aws_user_creation.md
+      - "aws_vpc": roles/aws_vpc.md
+      - "arcgis": roles/arcgis.md
+      - "cert_manager": roles/cert_manager.md
+      - "cis": roles/cis.md
+      - "cos": roles/cos.md
+      - "cos_bucket": roles/cos_bucket.md
+      - "cp4d": roles/cp4d.md
+      - "cp4d_service": roles/cp4d_service.md
+      - "cp4d_uninstall": roles/cp4d_uninstall.md
+      - "db2": roles/db2.md
+      - "download_backup_archive": roles/download_backup_archive.md
+      - "dro": roles/dro.md
+      - "eck": roles/eck.md
+      - "entitlement_key_rotation": roles/entitlement_key_rotation.md
+      - "eso": roles/eso.md
+      - "grafana": roles/grafana.md
+      - "ibm_catalogs": roles/ibm_catalogs.md
+      - "ibmcloud_resource_key": roles/ibmcloud_resource_key.md
+      - "kafka": roles/kafka.md
+      - "key_rotation": roles/key_rotation.md
+      - "longhorn": roles/longhorn.md
+      - "minio": roles/minio.md
+      - "nvidia_gpu": roles/nvidia_gpu.md
+      - "mongodb": roles/mongodb.md
+      - "ocs": roles/ocs.md
+      - "sls": roles/sls.md
+      - "turbonomic": roles/turbonomic.md
+  - "Roles: Image Mirroring":
+      - "mirror_ocp": roles/mirror_ocp.md
+      - "ocp_idms": roles/ocp_idms.md
+      - "ocp_simulate_disconnected_network": roles/ocp_simulate_disconnected_network.md
+      - "registry": roles/registry.md
+  - "Roles: Suite Mgmt":
+      - "aiservice": roles/aiservice.md
+      - "aiservice_migration": roles/aiservice_migration.md
+      - "aiservice_rhoai": roles/aiservice_rhoai.md
+      - "aiservice_tenant": roles/aiservice_tenant.md
+      - "aiservice_upgrade": roles/aiservice_upgrade.md
+      - "suite_app_config": roles/suite_app_config.md
+      - "suite_app_config_manage": roles/suite_app_config_manage.md
+      - "suite_app_install": roles/suite_app_install.md
+      - "suite_app_uninstall": roles/suite_app_uninstall.md
+      - "suite_app_upgrade": roles/suite_app_upgrade.md
+      - "suite_app_rollback": roles/suite_app_rollback.md
+      - "suite_app_backup": roles/suite_app_backup.md
+      - "suite_app_restore": roles/suite_app_restore.md
+      - "suite_certs": roles/suite_certs.md
+      - "suite_config": roles/suite_config.md
+      - "suite_db2_setup_for_manage": roles/suite_db2_setup_for_manage.md
+      - "suite_db2_setup_for_facilities": roles/suite_db2_setup_for_facilities.md
+      - "suite_dns": roles/suite_dns.md
+      - "suite_install": roles/suite_install.md
+      - "suite_uninstall": roles/suite_uninstall.md
+      - "suite_upgrade": roles/suite_upgrade.md
+      - "suite_rollback": roles/suite_rollback.md
+      - "suite_verify": roles/suite_verify.md
+      - "suite_backup": roles/suite_backup.md
+      - "suite_restore": roles/suite_restore.md
+  - "Roles: Utilities":
+      - "ansible_version_check": roles/ansible_version_check.md
+      - "download_backup_archive": roles/download_backup_archive.md
+      - "entitlement_key_rotation": roles/entitlement_key_rotation.md
+      - "gencfg_jdbc": roles/gencfg_jdbc.md
+      - "gencfg_watsonstudio": roles/gencfg_watsonstudio.md
+      - "gencfg_workspace": roles/gencfg_workspace.md
+      - "gencfg_mongo": roles/gencfg_mongo.md
+      - "key_rotation": roles/key_rotation.md
+      - "smtp": roles/smtp.md
+      - "upload_backup_archive": roles/upload_backup_archive.md
+
+theme:
+  name: carbon
+  prefix: IBM
+  header_nav_items:
+    - title: Ansible
+      active: true
+    - title: CLI
+      url: https://ibm-mas.github.io/cli/
+
+markdown_extensions:
+  - toc:
+      permalink: "¤"
+  - admonition
+    # https://squidfunk.github.io/mkdocs-material/extensions/admonition/
+    # Note
+    # Abstract
+    # Info
+    # Tip
+    # Success
+    # Question
+    # Warning
+    # Failure
+    # Danger
+    # Bug
+    # Example
+    # Quote
+
+plugins:
+  - search: {}
+  - gen-files:
+      scripts:
+        - build/bin/gen_role_docs.py
+  - glightbox:
+      shadow: true
+      caption_position: bottom
+      auto_caption: true
+      touchNavigation: false
+      background: black

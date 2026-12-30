@@ -1,6 +1,6 @@
 # Oracle Fusion Cloud Maintenance — Product Overview & Architecture
 
-**Target @Marll22 Repository:** *(No public GitHub fork yet — staged in `/workspace/cmms-product-research/oracle-fusion-cloud-maintenance/`)*
+**Consolidated location in `Marll22/CMMS-EAM-Product-Research`:** `oracle-fusion-cloud-maintenance/`
 **Category:** Enterprise Cloud CMMS/EAM embedded in Oracle Fusion Cloud SCM & ERP
 **Primary Industries:** Manufacturing, Aerospace & Defense, High-Tech, Utilities, Healthcare, Enterprise Asset-Intensive Organizations
 

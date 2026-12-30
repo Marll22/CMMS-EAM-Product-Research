@@ -1,0 +1,898 @@
+FORMAT: 1A
+HOST: https://www.dudeauth.com
+
+USECOMMONSDKLIBRARY: TRUE
+GENERATEASYNCCODE: TRUE
+GENERATEINTERFACES: TRUE
+USEMETHODPREFIX: TRUE
+USEMODELPOSTFIX: FALSE
+USECONTROLLERPOSTFIX: FALSE
+USEENUMPOSTFIX: FALSE
+USECONSTRUCTORSFORCONFIG: TRUE
+CSHARPDEFAULTNAMESPACE: DSI.SDK.Security
+JAVADEFAULTNAMESPACE: io.dudesolutions.security
+BRANDLABEL: Dude Solutions, Inc.
+USERAGENT: Dude SDK
+NULLIFY404: TRUE
+VALIDATEREQUIREDPARAMETERS: FALSE
+COLLECTPARAMETERS: TRUE
+ARRAYSERIALIZATION: Plain
+
+# Dude Security Api
+![Dude Solutions](https://dudesolutions.com/assets/img/logo.png)
+
+## Reference
+Good reference document: https://raw.githubusercontent.com/apiaryio/api-blueprint/master/examples/Polls%20API.md
+
+## Authentication
+*Dude Security Api* uses OAuth v2 Authentication. First you create a new (or acquire existing) OAuth v2 token using [DudeAuth](https://www.dudeauth.com/).
+
+New to *OAuth*?  Check out the [OAuth Bible](http://oauthbible.com/) for good reference material.
+
+## Media Types
+Where applicable this API uses the *JSON* media-type to represent resources.
+
+Requests and responses with a message-body use plain JSON to set or update resources.
+
+## Error States
+Common [HTTP Response Status Codes](https://github.com/for-GET/know-your-http-well/blob/master/status-codes.md) are used throughout this API.
+
+In addition to standard response codes the response object returned from the server during an exception event may contain additional information in the following JSON format:
+
+        {
+            "message": "SOME MESSAGE",
+            "dudeReferenceId": "3523845A-4729-4CCB-9E16-01DEADF6C2DF",
+            "stackTrace": "Null, Typically"
+        }
+
+## Data Restriction
+Depending on the access level granted to the calling client certain data elements throughout this API will be removed and not returned.
+
+## Dates & Times
+All dates and times are represented in [ISO-8601](https://en.wikipedia.org/wiki/ISO_8601) format.  In addition, *Dude Security Api* will always provide [Coordinated Universal Time](https://en.wikipedia.org/wiki/Coordinated_Universal_Time).
+
+The API is capable of parsing most date and time formats, however we do require UTC dates and times be provided from all calling systems.  We highly recommend you utilize the ISO-8601 standard when communicating dates and time to the API as well.
+
+## Known Issues
+None at this time
+
+## Documentation Notes
+In Progress
+
+# Group System Information
+Check API System Information.
+
+## S.I. Check [/]
+Retrieve api version, vitals, links, etc.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (System Information)
+
+# Group Heartbeat
+Check health of dependent services.
+
+## Heartbeat Check [/heartbeat]
+The heartbeat is exposed and provided to check for availability of the service.
+Any response that does not provide a ```200 OK``` response code should be treated as an error.
+
+### GET
+
++ Response 200 (application/json)
+    + Headers
+
+            X-Dude-Api-Limit: Unlimited or Number
+            X-Dude-Api-Remaining: Unlimited or Number
+            X-Dude-Api-Server: Api Server ID
+
+    + Attributes (Heartbeat)
+
+# Group Account
+Check account endpoints.
+
+## Account Create [/accounts]
+This endpoint allow for the creation of accounts.
+
+### POST
+
++ Request (application/json)
+    + Attributes (Account)
+
++ Response 201 (application/json)
+    + Attributes (Account)
+
+## Account Detail [/accounts/{accountId}{?includeAudit}]
+This endpoint allows for existing accounts to be found by ID and returned.
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} The Dude Platform account id.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Account)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Account)
+
++ Response 200 (application/json)
+    + Attributes (Account)
+
+## Account Me [/accounts/me]
+Retrieves information about the account the token is bound to.  Client credential grants will not be able to successfully call the endpoint.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Account)
+
+## Account Me Location [/accounts/me/location]
+Retrieves information about the location for the account the token is bound to.  Client credential grants will not be able to successfully call the endpoint.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Location)
+
+# Group Global User
+Global user endpoints.
+
+## Global User Collection [/users{?page,pagesize,orderby,includeAudit,q,email,firstName,lastName,isActivated,isEnabled,roles,accountNumber,accountId,accountName,nameOrEmail}]
+This collection returns a list of Dude Platform users.
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} The Dude Platform account the user belongs too.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + q (string, optional) - A free form filter mechanism.
+    + email (string, optional) - The user's email.
+    + firstName (string, optional) - The first name of the user.
+    + lastName (string, optional) - The last name of the user.
+    + isActivated: true (boolean, optional) - If the user has been activated.
+    + isEnabled: true (boolean, optional) - If the user has access to login to the platform.
+    + roles (number, optional) - {ARRAY} {INT} A list of roles that the users may have.
+    + accountNumber (number, optional) - {INT} The account number of the user.
+    + accountName (string, optional) - The account name of the user.
+    + nameOrEmail (string, optional) - The string representing the first/last name or email search string.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[User], required)
+
+## Global User Detail [/users/{userId}{?includeAudit}]
+This collection returns a list of Dude Platform users.
+
++ Parameters
+    + userId: 1234567890 (number, required) - {LONG} The Dude Platform user ID.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (User)
+
+## Global User Roles Collection [/users/{userId}/roles{?page,pagesize,orderby,includeAudit,q}]
+This collection returns a list of roles for a user.
+
++ Parameters
+    + userId: 1234567890 (number, required) - {LONG} The Dude Platform user ID.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + q (string, optional) - A free form filter mechanism.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Security Role], required)
+
+## Global User Roles Detail [/users/{userId}/roles/{id}]
+
++ Parameters
+    + userId: 1 (number, required) - {LONG} ID of the user object who's collection is being referenced
+    + id: 1 (number, required) - {LONG} The ID of the role
+
+### PUT
+
++ Response 200 (application/json)
+    + Attributes (Security Role)
+
+### DELETE
+
++ Response 204
+
+# Group User
+Check user endpoints.
+
+## User Collection [/accounts/{accountId}/users{?page,pagesize,orderby,includeAudit,q,email,firstName,lastName,userIds,isActivated,isEnabled,roles,products,notInProducts,permissions,nameOrEmail,updatedDateTimeFrom,updatedDateTimeTo}]
+This collection returns a list of Dude Platform users for the account.
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} The Dude Platform account the user belongs too.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+    + q (string, optional) - A free form filter mechanism.
+    + email (string, optional) - The user's email.
+    + firstName (string, optional) - The first name of the user.
+    + lastName (string, optional) - The last name of the user.
+    + userIds (number, optional) - {ARRAY} {INT} A list of user ids.
+    + isActivated: true (boolean, optional) - If the user has been activated.
+    + isEnabled: true (boolean, optional) - If the user has access to login to the platform.
+    + roles (number, optional) - {ARRAY} {INT} A list of roles that the users may have.
+    + products (number, optional) - {ARRAY} {INT} A list of products which the users are associated with.
+    + notInProducts (number, optional) - {ARRAY} {INT} A list of products which the users are not associated with.
+    + permissions (string, optional) - {ARRAY} {STRING} A list of permission names.
+    + nameOrEmail (string, optional) - The string representing the first/last name or email search string.
+    + updatedDateTimeFrom: `2015-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by updated date time, starting from.
+    + updatedDateTimeTo: `2016-01-01T00:00:00.000Z` (string, optional) - {DATETIME} Filter by the updated date time, until.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[User], required)
+
+## User Create [/accounts/{accountId}/users{?includeAudit}]
+This collection returns a list of Dude Platform users for the account.
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} The Dude Platform account the user belongs too.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### POST
+
++ Request (application/json)
+    + Attributes (User Detail)
+
++ Response 201 (application/json)
+    + Attributes (User Activation)
+
+## User Detail [/accounts/{accountId}/users/{id}{?includeAudit}]
+This endpoint allows for existing users to be found and updated or returned.
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} The Dude Platform account the user belongs too.
+    + id: 1234567890 (number, required) - {INT} The Dude Platform User Id that represents the user.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (User Detail)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Update User)
+
++ Response 200 (application/json)
+    + Attributes (User)
+
+# Group Account Products
+Check account products endpoints.
+
+## Account Product Collection [/accounts/{accountId}/products{?page,pagesize,orderby,q,includeAudit}]
+This collection allows new account product associations to be created and for products of existing associations to be returned.
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: Sample (string, optional) - Queries product name containing this value
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Product]) - The Product response collection.
+
+## Account Product Full Collection [/accounts/{accountId}/accountproducts{?page,pagesize,orderby,includeAudit}]
+This collection allows new account product associations to be created and for products of existing associations to be returned.
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Account Product]) - The Account Product response collection.
+
+## Account Product Create [/accounts/{accountId}/products]
+This collection allows new account product associations to be created.
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+
+### POST
+
++ Request (application/json)
+    + Attributes (Base Account Product)
+
++ Response 201 (application/json)
+    + Attributes (Account Product)
+
+## Account Product Detail [/accounts/{accountId}/products/{id}{?includeAudit}]
+This endpoint allows existing account product associations to be found and returned or removed.
+
++ Parameters
+    + accountId: 1234567890 (required, number) - {INT} ID of the account in the form of an integer
+    + id: 12345 (required, number) - {INT} ID of the product in the form of an integer
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Account Product)
+
+### DELETE
+
++ Response 204
+
+# Group Global Product
+Global product endpoints.
+
+## Product Collection [/products{?page,pagesize,orderby,q,includeAudit}]
+This collection returns the list of products.
+
++ Parameters
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: Sample (string, optional) - Queries product name containing this value
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Product], required) - The Product response collection
+
+## Product Create [/products]
+This collection returns the list of products.
+
+### POST
+
++ Request (application/json)
+    + Attributes (Product)
+
++ Response 201 (application/json)
+    + Attributes (Product)
+
+## Product Detail [/products/{productId}]
+This endpoint allows for existing products to be found, updated, or deleted
+
++ Parameters
+    + productId: 1234 (number, required) - {INT} The Dude Platform Product Id
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Product)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Product)
+
++ Response 201 (application/json)
+    + Attributes (Product)
+
+# Group Global Product Roles
+Global product roles endpoints.
+
+## Product Role Collection [/products/{productId}/roles{?page,pagesize,orderby,q}]
+This collection returns the list of roles associated with a given product.
+
++ Parameters
+    + productId: 1 (number, required) - {INT} The ID of the product in the form of an integer.
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: Admin (string, optional) - Queries role name containing this value
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Security Role], required) - The Product Security Role response collection
+
+# Group Master Data
+The master data collection allows for integration between the Dude Platform and Dude Solutions' other system of records.
+
+## User Detail [/masterdata/users/{userName}{?sourceAbbreviation,includeAudit}]
+The get user is exposed and provided to return a Dude Platform user from a system of record user name.
+Any response that does not provide a ```200 OK``` response should be treated as an error.
+
++ Parameters
+    + userName: wade41 (string, required) - The name of the user from the system of record.
+    + sourceAbbreviation: SD (string, required) - The system of record source abbreviation (SD or FD).
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (User)
+
+## System Of Record User [/masterdata/platformusers/{userId}{?includeAudit}]
+The get system of record user is exposed and provided to return a system of record user from a Dude Platform user.
+Any response that does not provide a ```200 OK``` response should be treated as an error.
+
++ Parameters
+    + userId: 100234 (number, required) - {INT} The id of the Dude Platform user.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (System Of Record User)
+
+## Account Detail [/masterdata/accounts/{accountNumber}{?sourceAbbreviation,includeAudit}]
+The get account is exposed and provided to return a Dude Platform account from a system of record account id.
+Any response that does not provide a ```200 OK``` response should be treated as an error.
+
++ Parameters
+    + accountNumber: 1234567890 (string, required) - {INT} The account number for the system of record account.
+    + sourceAbbreviation: SD (string, required) - The system of record source abbreviation (SD or FD).
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Account)
+
+## Product Detail [/masterdata/products/{productId}{?sourceAbbreviation,includeAudit}]
+The get product is exposed and provided to return a Dude Platform product from a system of record product id.
+Any response that does not provide a ```200 OK``` response should be treated as an error.
+
++ Parameters
+    + productId: MD (string, required) - The product Id from the system of record.
+    + sourceAbbreviation: SD (string, required) - The system of record source abbreviation (SD or FD).
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Product)
+
+## System of Record User Create [/masterdata/{sourceAbbreviation}/users/{userName}/map/{userSummaryId}]
+The add user system of record map is exposed and provided to create a system of record user map between the Dude Platform user and the system of record user name.
+Any response that does not provide a ```201 Created``` response should be treated as an error.
+
++ Parameters
+    + sourceAbbreviation: SD (string, required) - The system of record source abbreviation (SD or FD).
+    + userName: wade41 (string, required) - The user name from the system of record.
+    + userSummaryId: 1234567890 (number, required) - {INT} The Dude Platform user to map too.
+
+### POST
+
++ Response 201 (application/json)
+    + Attributes (System Of Record User)
+
+# Group Markets
+Provides the ability to interact with the various verticals that the platform supports
+
+## Market Collection [/markets{?page,pagesize,orderby,name,includeAudit}]
+This collection allows new account product associations to be created and for products of existing associations to be returned.
+
++ Parameters
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pagesize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + name: GOV (string, optional) - Queries market name containing this value
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Market]) - The Market response collection.
+
+# Group API Clients
+Provides information about API Clients.
+
+## System of Record ApiClient [/apiclients/{clientIdentifier}/systemsofrecord/{sourceAbbreviation}{?includeAudit}]
+Gets information about a given API Client and System of Record mapping.
+Any response that does not provide a ```200 OK``` response should be treated as an error.
+
++ Parameters
+    + clientIdentifier: MyClientName (string, required) - The api client identifier.
+    + sourceAbbreviation: SD (string, required) - The system of record source abbreviation.
+    + includeAudit: true (boolean, optional) - Flag to return audit information from the api.
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (System Of Record ApiClient)
+
+
+# Group Alerts
+Alerts endpoints.
+
+## Alert Detail [/accounts/{accountId}/alerts/{id}]
+Gets, Updates, and Deletes the specified alert.
+
++ Parameters
+    + id: A1234Alert (string, required) - The Alert Id
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Alert Update)
+
+### PUT
+
++ Request (application/json)
+    + Attributes (Alert Update)
+
++ Response 201 (application/json)
+    + Attributes (Alert Update)
+
+### DELETE
+
++ Response 204
+
+## Alert Create [/accounts/{accountId}/alerts]
+Create an alert.
+
+### POST
+
++ Request (application/json)
+    + Attributes (Alert)
+
++ Response 201 (application/json)
+    + Attributes (Alert Update)
+
+## Alert Collection [/accounts/{accountId}/alerts{?id,page,pageSize}]
+This collection returns the list of alerts.
+
++ Parameters
+    + accountId: 1234567890 (number, required) - {INT} ID of the account in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pageSize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + id: A1234Alert (string, optional) - The Alert Id
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + `data` (array[Alert Update], required) - The Alert response collection
+
+# Group Country
+
+## Country Collection [/countries{?page,pageSize,orderby,q}]
+This collection returns the list of contries.
+
++ Parameters
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pageSize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: United States (string, optional) - Queries countries containing this value
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Country]) - The Country response collection.
+
+# Group Region
+
+## Region Collection [/countries/{countryId}/regions{?page,pageSize,orderby,q}]
+This collection returns the list of regions in the specified country.
+
++ Parameters
+    + countryId: 1234567890 (number, required) - {INT} ID of the country in the form of an integer
+    + page: 1 (number, optional) - {INT} The page to request from the collection.
+    + pageSize: 1000 (number, optional) - {INT} The number of records to load in a page from the collection.
+    + orderby: Quantity asc (string, optional) - A string describing the ordering to perform on the collection.
+    + q: Alabama (string, optional) - Queries regions containing this value
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (Base Collection Response)
+        + data (required, array[Region]) - The Region response collection.
+
+# Group Timezone
+
+## Timezone Collection [/timezones{?q}]
+This collection returns the list of timezones.
+
++ Parameters
+    + q: Eastern (string, optional) - Queries regions containing this value
+
+### GET
+
++ Response 200 (application/json)
+    + Attributes (array[string])
+
+# Data Structures
+
+## System Information (object)
+Represents the System Information response.
+
+### Properties
++ `application`: `Dude Security Api` (string, required) - The name of the application.
++ `version` : `1.0.0.0` (string, required) - The assembly version.
++ `apiVersion` : `1.0.0.0` (string, required) - The API version.
++ `vitals` (Heartbeat, required) - The state of the system dependencies.
++ `links` (array[System Links], required) - The API routes.
+
+## System Links (object)
+Represents the API routes.
+
+### Properties
++ `endpoint` : `User` (string, required) - The name of the endpoint.
++ `action` : `Get` (string, required) - The REST action.
++ `route` : `/accounts/{accountId}/users{?includeAudit}` (string, required) - The route to the endpoint.
+
+## Heartbeat (object)
+Represents a heartbeat response.
+
+### Properties
++ `vitalCheck`: true (boolean, required) - Vital check to ensure something is online.
+
+## Base Collection Response (object)
+Represents a paged object.
+
+### Properties
++ `page`: 1 (number, required) - {INT} The current page provided in the response data.
++ `pageSize`: 1000 (number, required) - {INT} The page size returned in the response data.
++ `dataSize`: 1000 (number, required) - {INT} The total records returned in the response.
++ `total`: 2000 (number, required) - {INT} The total number of records available in the collection.
+
+## Audit Info (object)
+Represents a light-weight audit object with base properties.
+
+### Properties
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format that the record was created.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, required) - {DATETIME} The date and time in ISO-8601 format that the record was last updated.
++ `createdByUserId`: 1 (number, optional) - {INT} The Id of the User who created the record.
++ `updatedByUserId`: 1 (number, optional) - {INT} The Id of the User who last modified the record.
++ `createdByApiClientId`: 1 (number, required) - {INT} The Id of the Api Client that created the record.
++ `updatedByApiClientId`: 1 (number, required) - {INT} The Id of the Api Client that last modified the record.
+
+## Base Audit Lite (object)
+Represents a light-weight audit object.
+
+### Properties
++ `audit` (Audit Info, optional) - Light-weight audit information.
+
+## Base Audit (object)
+Represents an auditable object with base properties.
+
+### Properties
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was created.
++ `createdByUser` (Base User, optional) - Information about the user who created the record.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The date and time in ISO-8601 format the record was last updated.
++ `updatedByUser` (Base User, optional) - Information about the user who last modified the record.
+
+## Api Client Audit (Base Audit)
+Represents an auditable object with additional fields for api client.
+
+### Properties
++ `createdByApiClient` (Base Client, optional) - Information about the client who created the record.
++ `updatedByApiClient` (Base Client, optional) - Information about the client who last modified the record.
+
+## Base Client (object)
+Represents the API Client object with base properties.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID that represents the API client.
+
+## Base User (object)
+Represents a user with base properties.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID that represents the user.
++ `firstName`: John (string, required) - The first name of the user.
++ `lastName`: Smith (string, required) - The last name of the user.
++ `email`: john.smith@dudesolutions.io (string, required) - The email of the user.
++ `isEnabled`: true (boolean, optional) - Indicates if a user is enabled. Defaults to True.
+
+## User (Base User)
+Represents a user with properties included.
+
+### Properties
++ `hourlyRate`: 25.50 (number, optional) - The hourly Rate
++ `roles` (array[Security Role], required) - The collection of roles associated with the user.  When authenticating against an application, only the roles for the user in the context of that application will be returned.
++ `isActivated`: true (boolean, required) - Indicates if a user has been activated within the platform
++ `isEnabled`: true (boolean, required) - Indicates if the user is able to login to the platform
+
+## Update User (User)
+Represents a user with properties required for a create or update.
+
+### Properties
++ `phones` (array[User Phone], optional) - The collection of phone numbers for the user.
+
+## User Detail (User)
+Represents a user with all properties included.
+
+### Properties
++ `account` (Account, required) - The account that the user is associated with
++ `permissions` (array[Permission], required) - The list of permissions available to the user based on the current role set.
++ `createdByUser` (Base User, optional) - The user who created the object.
++ `createdDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The UTC date and time the object was created.
++ `createdByApiClient` (Base Client, required) - The API Client who created the object.
++ `updatedByUser` (Base User, optional) - The user who last updated the object.
++ `updatedDateTime`: `2015-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The UTC date and time the object was last updated.
++ `updatedByApiClient` (Base Client, required) - The API Client that last updated the object.
+
+## User Activation (User Detail)
+Represents a user with all properties (including activation info).
+
+### Properties
++ `activationToken`: 721wus922isoa281WDH1 (string, required) - The token that is needed to activate the user
++ `activationExpires`: `2015-01-01T00:00:00.123Z` (string, required) - The time at which the activation token will expire
++ `activationCompleted`: `2015-01-01T00:00:00.123Z` (string, required) - The date the activtion process was completed
+
+## User Phone (object)
+Represents a user's phone contact information.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID that represents the user phone.
++ `type`: 1 (number, required) - {INT} The type of the phone record.
++ `number`: 9194593416 (string, required) - The number.
++ `extension`: 3416 (string, optional) - The extension.
+
+## Permission (object)
+Represents the indiviudal privileges that allow specific access to the platform
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID.
++ `name`: WorkOrderCreate (string, required) - The key for the permission
+
+## Security Role (object)
+Represents a user's role within a given application
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID.
++ `roleName`: Administrator (string, required) - The description for the role
+
+## Account (Api Client Audit)
+Represents a Dude Platform account
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID for the account.
++ `name`: Adams Elementary (string, required) - The name of the account.
++ `number`: 10000009 (number, required) - {INT} The number for the account.
++ `contactFirstName`: June (string, optional) - The first name of the contact person.
++ `contactMiddleName`: K. (string, optional) - The middle name of the contact person.
++ `contactLastName`: Aamodt (string, optional) - The last name of the contact person.
++ `contactPhoneNumber`: 9194603431 (string, optional) - The phone number for the contact person.
++ `contactEmailAddress`: jaamodt@dudesolutions.io (string, optional) - The email address for the contact person.
++ `location` (Location, required) - The location for the account.
++ `market` (Market, required) - The market for the account.
++ `timeZone`: America/New_York (string, required) - The time zone for the account.
++ `systemOfRecordAccount` (System Of Record Account, optional) - The system of record account.
++ `assets` (Product, required) - The collection of assets the account owns.
++ `fiscalStartDate`: `2017-01-01T00:00:00.123Z` (string, optional) - {DATETIME} The UTC fiscal start date for the account. Required for education accounts.
++ `type`: Regular (enum[string], optional) - The account type
+  + `Regular` - Represents a regular account
+  + `Trial` - Represents a trial account
+  + `Test` - Represents a test account
+
+## Base Account Product (object)
+Represents a product account association with base properties.
+
+### Properties
++ `account` (Account, required) - The account.
++ `asset` (Product Is Navigable, required) - The product.
++ `contact` (User, optional) - The main contact for the product.
++ `startDateTime` (string, optional) - {DATETIME} The UTC start date and time.
++ `endDateTime` (string, optional) - {DATETIME} The UTC end date and time.
++ `isEnabled`: true (boolean, optional) - Indicates if the product is enabled for the account.
+
+## Account Product (Base Account Product)
+Represents a product account association
+
+### Properties
++ `createdByUser` (Base User, optional) - The user who created the object.
++ `createdDateTime` (string, optional) - {DATETIME} The UTC date and time the object was created.
++ `createdByApiClient` (Base Client, required) - The API Client who created the object.
++ `updatedByUser` (Base User, optional) - The user who last updated the object.
++ `updatedDateTime` (string, optional) - {DATETIME} The UTC date and time the object was last updated.
++ `updatedByApiClient` (Base Client, required) - The API Client that last updated the object.
+
+## Alert (object)
+Represents a alert.
+
+### Properties
++ `message`: Message text here (string, required) - The actual message to be displayed.
++ `roles` (array[Security Role], required) - The collection of roles associated to display the alert to.
+
+## Alert Update (Alert)
++ `id`: A1234Alert (string, required) - The unique ID for the alert.
+
+## Product (object)
+Represents a product.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID for the product.
++ `name`: Maintenance MVP (string, required) - The name of the product.
++ `displayName`: Maintenance (string, required) - The display name of the product.
++ `url`: https://mvp.facilitydude.com (string, required) - The url for the product.
+
+## Product Is Navigable (Product)
+Represents a product with additional information about navigation by session
+
+### Properties
++ `isNavigable`: true (boolean, optional) - Indicates whether the product allows the user to access the product without re-entering credentials
+
+## Location (object)
+Represents a geo-location point.
+
+### Properties
++ `latitude`: 35.529051 (number, optional) - The latitude for the location.
++ `longitude`: 77.401076 (number, optional) - The longitude of the location.
++ `streetAddress`: PO BOX 1489 (string, optional) - The street address for the location.
++ `streetAddressLine2` (string, optional) - The second, optional line for street address for the location.
++ `city`: WINTERVILLE (string, required) - The city for the location.
++ `region`: NC (string, required) - The region for the location.
++ `postalCode`: 28590-1489 (string, required) - The postal code for the location.
++ `country`: USA (string, required) - The country for the location.
+
+## Market (Base Audit)
+Represents a market.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID for the market.
++ `name`: MFG (string, required) - The name of the market.
++ `marketDescription`: Manufacturing (string, required) - The description for the market.
+
+## System Of Record Account (object)
+Represents a system of record account.
+
+### Properties
++ `accountNumber`: 1 (number, required) - {INT} The account number for the system of record.
++ `sourceAbbreviation`: SD  (string, required) - The source abbreviation for the system of record (like SD for School Dude or FD for Facility Dude).
++ `accountGarden`: sdgarden (string, required) - The account garden from the system of record.
+
+## System Of Record User (Api Client Audit)
+Represents a system of record user.
+
+### Properties
++ `userName`: soruser123 (string, required) - The user name for the system of record user.
++ `sourceAbbreviation`: SD (string, required) - The source abbreviation for the system of record (like SD for School Dude or FD for Facility Dude).
++ `userSummaryId`: 1 (number, required) - {INT} The dude platform user.
+
+## System Of Record ApiClient (Base Audit Lite)
+Represents a mapping between an Api Client and a System of Record.
+
+### Properties
++ `apiClientIdentifier`: SystemOfRecordApiIdentifier (string, required) - The client identifier for the system of record.
++ `sourceAbbreviation`: SD (string, required) - The source abbreviation for the system of record.
+
+## Country
+Represents a country.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID for the country.
++ `name`: United States of America (string, required) - The name of the country.
++ `abbreviation`: USA (string, required) - The abbreviation of the country name.
+
+## Region
+Represents a region.
+
+### Properties
++ `id`: 1 (number, required) - {INT} The unique ID for the region.
++ `name`: Alabama (string, required) - The name of the region.
++ `abbreviation`: AL (string, required) - The abbreviation of the region name.

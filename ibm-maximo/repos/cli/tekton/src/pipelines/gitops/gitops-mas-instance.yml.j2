@@ -1,0 +1,1058 @@
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: gitops-mas-instance
+spec:
+  workspaces:
+    - name: configs
+    - name: shared-entitlement
+    - name: shared-certificates
+    # Any pre-generated configs that will be copied into the shared-configs workspace during suite-install
+    - name: shared-additional-configs
+    - name: shared-gitops-configs
+  description: MAS GitOps Instance
+  params:
+    - name: cluster_name
+      type: string
+    - name: is_non_shared_cluster
+      type: string
+      default: "false"
+    - name: account
+      type: string
+    - name: secrets_path
+      type: string
+    - name: region
+      type: string
+    - name: avp_aws_secret_region
+      type: string
+    # 1. Gitops git Parameters
+    # -------------------------------------------------------------------------
+    {{ lookup('template', params_src_dir ~ '/gitops-git.yml.j2') | indent(4) }}
+
+    - name: github_url
+      type: string
+    - name: mas_instance_id
+      type: string
+    - name: mongo_provider
+      type: string
+      default: aws
+    - name: sls_channel
+      type: string
+    - name: mas_channel
+      type: string
+    - name: mas_annotations
+      type: string
+    - name: mas_image_tags
+      type: string
+    - name: mas_labels
+      type: string
+    - name: custom_labels
+      type: string
+      default: ""
+    - name: mas_domain
+      type: string
+    - name: mas_workspace_id
+      type: string
+    - name: mas_workspace_name
+      type: string
+    - name: mas_install_plan
+      type: string
+      default: "Automatic"
+    - name: sls_install_plan
+      type: string
+      default: "Automatic"
+    - name: docdb_user_action
+      type: string
+      default: add
+
+    - name: dro_contact_email
+      type: string
+    - name: dro_contact_firstname
+      type: string
+    - name: dro_contact_lastname
+      type: string
+    - name: dro_ca_certificate_file
+      type: string
+      default: ""
+
+    # AICFG
+    - name: install_aiservice_cfg
+      type: string
+      default: "false"
+    - name: aiservice_url
+      type: string
+      default: ""
+    - name: aiservice_tenant_id
+      type: string
+      default: ""
+    - name: aiservice_enabled
+      type: string
+      default: "true"
+    - name: aiservice_ssl_enabled
+      type: string
+      default: "true"
+    - name: aiservice_aiassistant_enabled
+      type: string
+      default: "false"
+
+    - name: smtp_host
+      type: string
+    - name: smtp_port
+      type: string
+    - name: smtp_security
+      type: string
+    - name: smtp_authentication
+      type: string
+    - name: smtp_default_sender_email
+      type: string
+    - name: smtp_default_sender_name
+      type: string
+    - name: smtp_default_recipient_email
+      type: string
+    - name: smtp_default_should_email_passwords
+      type: string
+    - name: smtp_use_sendgrid
+      type: string
+    - name: smtp_disabled_templates
+      type: string
+    - name: smtp_config_ca_certificate_file
+      type: string
+
+    - name: ldap_url
+      type: string
+    - name: ldap_basedn
+      type: string
+    - name: ldap_userid_map
+      type: string
+    - name: ldap_certificate_file
+      type: string
+    - name: icr_cp
+      type: string
+    - name: icr_cp_open
+      type: string
+    - name: dns_provider
+      type: string
+      default: cis
+    - name: cis_subdomain
+      type: string
+      default: ""
+    - name: cis_mas_domain
+      type: string
+      default: ""
+    - name: ocp_cluster_domain
+      type: string
+      default: ""
+    - name: mas_manual_cert_mgmt
+      type: string
+      default: "false"
+    - name: cert_manager_namespace
+      type: string
+      default: "cert-manager"
+    - name: cluster_url
+      type: string
+      default: ""
+    - name: cis_enhanced_security
+      type: string
+      default: "true"
+    - name: cis_proxy
+      type: string
+      default: "true"
+    - name: override_edge_certs
+      type: string
+      default: "true"
+    - name: cis_email
+      type: string
+      default: ""
+    - name: cis_crn
+      type: string
+      default: ""
+    - name: mas_config_dir
+      type: string
+    - name: cis_service_name
+      type: string
+      default: ""
+    - name: mas_app_id
+      type: string
+
+    - name: cis_waf
+      type: string
+      default: "true"
+    - name: update_dns_entries
+      type: string
+      default: "true"
+    - name: delete_wildcards
+      type: string
+      default: "true"
+
+    - name: mas_manual_certs_yaml
+      type: string
+      default: ""
+    - name: mas_wipe_mongo_data
+      type: string
+      default: "false"
+    - name: mas_feature_usage
+      type: string
+      default: "true"
+    - name: mas_deployment_progression
+      type: string
+      default: "true"
+    - name: mas_usability_metrics
+      type: string
+      default: "true"
+    - name: mas_pod_template_yaml
+      type: string
+      default: ""
+    - name: mas_sls_pod_template_yaml
+      type: string
+      default: ""
+    - name: mas_bascfg_pod_template_yaml
+      type: string
+      default: ""
+    - name: mas_slscfg_pod_template_yaml
+      type: string
+      default: ""
+    - name: mas_smtpcfg_pod_template_yaml
+      type: string
+      default: ""
+    - name: suite_spec_additional_properties_yaml
+      type: string
+      default: ""
+    - name: suite_spec_settings_additional_properties_yaml
+      type: string
+      default: ""
+
+    - name: db2_channel
+      type: string
+      default: ""
+    - name: db2_action
+      type: string
+    - name: db2_subscription_install_plan
+      type: string
+      default: "Automatic"
+
+    # gitops-license-generator parameters
+    # -------------------------------------------------------------------------
+    - name: sls_license_expiry_date
+      type: string
+    - name: sls_license_app_points
+      type: string
+    - name: sls_license_customer_name
+      type: string
+    - name: sls_license_country
+      type: string
+    - name: sls_license_icn
+      type: string
+      default: ""
+    - name: sls_subscription_id
+      type: string
+      default: ""
+    - name: sls_license_sales_order_number
+      type: string
+      default: ""
+
+    # oidc parameters
+    # -------------------------------------------------------------------------
+    - name: oidc
+      type: string
+
+    # addons
+    - name: allow_list
+      type: string
+    - name: enhanced_dr
+      type: string
+    - name: extensions
+      type: string
+    - name: additional_vpn
+      type: string
+    - name: last_deployment_requester_email
+      type: string
+      default: ""
+    - name: application_configuration
+      type: string
+      default: ""
+    - name: additional_resources_instances
+      type: string
+      default: ""
+
+    # maf parameters
+    # -------------------------------------------------------------------------
+    - name: mas_appcfg_pod_template_yaml
+      type: string
+      default: ""
+    - name: maf_enabled
+      type: string
+      default: "false"
+    - name: maf_storageClassName
+      type: string
+      default: ""
+    - name: maf_size
+      type: string
+      default: "2Gi"
+
+   # standalone sls
+    - name: sls_service
+      type: string
+      default: ""
+
+    # routing parameters
+    - name: mas_routing_mode
+      type: string
+      default: ""
+    - name: mas_ingress_controller_name
+      type: string
+      default: ""
+    - name: mas_use_service_mesh
+      type: string
+      default: ""
+    - name: production_database_access_type
+      type: string
+      default: ""
+    - name: fvt_gitops_enabled
+      type: string
+      default: "false"
+    - name: fvt_gitops_enabled_apps
+      type: string
+      default: ""
+    - name: fvt_gitops_image_repo
+      type: string
+      default: "docker-na-public.artifactory.swg-devops.com/wiotp-docker-local/mas-devops/fvt-gitops"
+    - name: fvt_gitops_image_tag
+      type: string
+      default: "latest"
+
+  tasks:
+
+    # 0. Preprocess Manual Certificates
+    # -------------------------------------------------------------------------
+    - name: preprocess-manual-certs
+      params:
+        - name: mas_manual_certs_yaml
+          value: $(params.mas_manual_certs_yaml)
+      workspaces:
+        - name: shared-gitops-configs
+          workspace: shared-gitops-configs
+        - name: configs
+          workspace: configs
+      taskRef:
+        kind: Task
+        name: gitops-process-manual-certs
+      when:
+        - input: "$(params.mas_manual_cert_mgmt)"
+          operator: in
+          values: ["true"]
+        - input: "$(params.mas_manual_certs_yaml)"
+          operator: notin
+          values: [""]
+
+    # 1. Per-instance DB2U Operator
+    # -------------------------------------------------------------------------
+    - name: gitops-db2u
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: account
+          value: $(params.account)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: db2_channel
+          value: $(params.db2_channel)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: db2_subscription_install_plan
+          value: $(params.db2_subscription_install_plan)
+      workspaces:
+        - name: configs
+          workspace: configs
+      taskRef:
+        kind: Task
+        name: gitops-db2u
+      when:
+        - input: "$(params.db2_action)"
+          operator: notin
+          values: [""]
+
+    # 1. License Entitlement
+    # -------------------------------------------------------------------------
+    - name: gitops-license
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: sls_license_icn
+          value: $(params.sls_license_icn)
+        - name: sls_subscription_id
+          value: $(params.sls_subscription_id)
+      workspaces:
+        - name: shared-entitlement
+          workspace: shared-entitlement
+      taskRef:
+        kind: Task
+        name: gitops-license
+      when:
+        - input: "$(params.sls_license_icn)"
+          operator: in
+          values: [""]
+
+    - name: gitops-license-generator
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+
+        - name: expiry_date
+          value: $(params.sls_license_expiry_date)
+        - name: app_points
+          value: $(params.sls_license_app_points)
+        - name: customer_name
+          value: $(params.sls_license_customer_name)
+        - name: country
+          value: $(params.sls_license_country)
+        - name: sls_license_icn
+          value: $(params.sls_license_icn)
+        - name: sls_subscription_id
+          value: $(params.sls_subscription_id)
+        - name: sales_order_number
+          value: $(params.sls_license_sales_order_number)
+      taskRef:
+        kind: Task
+        name: gitops-license-generator
+      when:
+        - input: "$(params.sls_license_icn)"
+          operator: notin
+          values: [""]
+
+    # 2. MAS Suite
+    # -------------------------------------------------------------------------
+    - name: gitops-suite
+      runAfter:
+        - gitops-license
+        - gitops-license-generator
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: is_non_shared_cluster
+          value: $(params.is_non_shared_cluster)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: mongo_provider
+          value: $(params.mongo_provider)
+        - name: user_action
+          value: $(params.docdb_user_action)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: sls_channel
+          value: $(params.sls_channel)
+        - name: mas_channel
+          value: $(params.mas_channel)
+        - name: mas_annotations
+          value: $(params.mas_annotations)
+        - name: mas_image_tags
+          value: $(params.mas_image_tags)
+        - name: mas_labels
+          value: $(params.mas_labels)
+        - name: custom_labels
+          value: $(params.custom_labels)
+        - name: mas_domain
+          value: $(params.mas_domain)
+        - name: mas_install_plan
+          value: $(params.mas_install_plan)
+        - name: sls_install_plan
+          value: $(params.sls_install_plan)
+        - name: github_pat
+          value: $(params.github_pat)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: icr_cp
+          value: $(params.icr_cp)
+        - name: icr_cp_open
+          value: $(params.icr_cp_open)
+        - name: mas_manual_cert_mgmt
+          value: $(params.mas_manual_cert_mgmt)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: cert_manager_namespace
+          value: $(params.cert_manager_namespace)
+        - name: dns_provider
+          value: $(params.dns_provider)
+        - name: cis_subdomain
+          value: $(params.cis_subdomain)
+        - name: cis_mas_domain
+          value: $(params.cis_mas_domain)
+        - name: ocp_cluster_domain
+          value: $(params.ocp_cluster_domain)
+        - name: mas_workspace_id
+          value: $(params.mas_workspace_id)
+        - name: cis_enhanced_security
+          value: $(params.cis_enhanced_security)
+        - name: cis_proxy
+          value: $(params.cis_proxy)
+        - name: override_edge_certs
+          value: $(params.override_edge_certs)
+        - name: cis_email
+          value: $(params.cis_email)
+        - name: cis_crn
+          value: $(params.cis_crn)
+        - name: mas_config_dir
+          value: $(params.mas_config_dir)
+        - name: cis_service_name
+          value: $(params.cis_service_name)
+        - name: cis_waf
+          value: $(params.cis_waf)
+        - name: update_dns_entries
+          value: $(params.update_dns_entries)
+        - name: delete_wildcards
+          value: $(params.delete_wildcards)
+        - name: mas_manual_certs_yaml
+          value: /workspace/configs/manual_certs.yaml
+        - name: mas_pod_template_yaml
+          value: $(params.mas_pod_template_yaml)
+        - name: mas_sls_pod_template_yaml
+          value: $(params.mas_sls_pod_template_yaml)
+        - name: mas_wipe_mongo_data
+          value: $(params.mas_wipe_mongo_data)
+        - name: mas_feature_usage
+          value: $(params.mas_feature_usage)
+        - name: mas_deployment_progression
+          value: $(params.mas_deployment_progression)
+        - name: mas_usability_metrics
+          value: $(params.mas_usability_metrics)
+        - name: suite_spec_additional_properties_yaml
+          value: $(params.suite_spec_additional_properties_yaml)
+        - name: suite_spec_settings_additional_properties_yaml
+          value: $(params.suite_spec_settings_additional_properties_yaml)
+        - name: oidc
+          value: $(params.oidc)
+        - name: allow_list
+          value: $(params.allow_list)
+        - name: enhanced_dr
+          value: $(params.enhanced_dr)
+        - name: additional_vpn
+          value: $(params.additional_vpn)
+        - name: last_deployment_requester_email
+          value: $(params.last_deployment_requester_email)
+        - name: application_configuration
+          value: $(params.application_configuration)
+        - name: additional_resources_instances
+          value: $(params.additional_resources_instances)
+        - name: extensions
+          value: $(params.extensions)
+        - name: sls_service
+          value: $(params.sls_service)
+        - name: mas_routing_mode
+          value: $(params.mas_routing_mode)
+        - name: mas_ingress_controller_name
+          value: $(params.mas_ingress_controller_name)
+        - name: mas_use_service_mesh
+          value: $(params.mas_use_service_mesh)
+        - name: production_database_access_type
+          value: $(params.production_database_access_type)
+        - name: fvt_gitops_enabled
+          value: $(params.fvt_gitops_enabled)
+        - name: fvt_gitops_enabled_apps
+          value: $(params.fvt_gitops_enabled_apps)
+        - name: fvt_gitops_image_repo
+          value: $(params.fvt_gitops_image_repo)
+        - name: fvt_gitops_image_tag
+          value: $(params.fvt_gitops_image_tag)
+      taskRef:
+        kind: Task
+        name: gitops-suite
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: shared-gitops-configs
+          workspace: shared-gitops-configs
+
+
+    # 3. MAS Suite Config
+    # -------------------------------------------------------------------------
+    - name: gitops-suite-config
+      runAfter:
+        - gitops-suite
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: mongo_provider
+          value: $(params.mongo_provider)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: github_pat
+          value: $(params.github_pat)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: dro_contact_email
+          value: $(params.dro_contact_email)
+        - name: dro_contact_firstname
+          value: $(params.dro_contact_firstname)
+        - name: dro_contact_lastname
+          value: $(params.dro_contact_lastname)
+        - name: dro_ca_certificate_file
+          value: $(params.dro_ca_certificate_file)
+        # AICFG
+        - name: install_aiservice_cfg
+          value: $(params.install_aiservice_cfg)
+        - name: aiservice_url
+          value: $(params.aiservice_url)
+        - name: aiservice_tenant_id
+          value: $(params.aiservice_tenant_id)
+        - name: aiservice_enabled
+          value: $(params.aiservice_enabled)
+        - name: aiservice_ssl_enabled
+          value: $(params.aiservice_ssl_enabled)
+        - name: aiservice_aiassistant_enabled
+          value: $(params.aiservice_aiassistant_enabled)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: mas_bascfg_pod_template_yaml
+          value: $(params.mas_bascfg_pod_template_yaml)
+        - name: mas_slscfg_pod_template_yaml
+          value: $(params.mas_slscfg_pod_template_yaml)
+        - name: sls_service
+          value: $(params.sls_service)
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: shared-additional-configs
+          workspace: shared-additional-configs
+        - name: shared-gitops-configs
+          workspace: shared-gitops-configs
+      taskRef:
+        name: gitops-suite-config
+        kind: Task
+
+
+    # 4. MAS Suite Workspace
+    # -------------------------------------------------------------------------
+    - name: gitops-suite-workspace
+      runAfter:
+        - gitops-suite-config
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: mas_workspace_id
+          value: $(params.mas_workspace_id)
+        - name: mas_workspace_name
+          value: $(params.mas_workspace_name)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: github_pat
+          value: $(params.github_pat)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: allow_list
+          value: $(params.allow_list)
+      taskRef:
+        kind: Task
+        name: gitops-suite-workspace
+      workspaces:
+        - name: configs
+          workspace: configs
+
+
+    # 5. MAS Suite SMTP Config
+    # -------------------------------------------------------------------------
+    - name: gitops-suite-smtp-config
+      runAfter:
+        - gitops-suite-config
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: github_pat
+          value: $(params.github_pat)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: smtp_host
+          value: $(params.smtp_host)
+        - name: smtp_port
+          value: $(params.smtp_port)
+        - name: smtp_security
+          value: $(params.smtp_security)
+        - name: smtp_authentication
+          value: $(params.smtp_authentication)
+        - name: smtp_default_sender_email
+          value: $(params.smtp_default_sender_email)
+        - name: smtp_default_sender_name
+          value: $(params.smtp_default_sender_name)
+        - name: smtp_default_recipient_email
+          value: $(params.smtp_default_recipient_email)
+        - name: smtp_default_should_email_passwords
+          value: $(params.smtp_default_should_email_passwords)
+        - name: smtp_disabled_templates
+          value: $(params.smtp_disabled_templates)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: mas_smtpcfg_pod_template_yaml
+          value: $(params.mas_smtpcfg_pod_template_yaml)
+        - name: smtp_config_ca_certificate_file
+          value: $(params.smtp_config_ca_certificate_file)
+      taskRef:
+        kind: Task
+        name: gitops-suite-smtp-config
+      when:
+        - input: "$(params.smtp_host)"
+          operator: notin
+          values: [""]
+        - input: "$(params.smtp_use_sendgrid)"
+          operator: notin
+          values: ["true"]
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: shared-gitops-configs
+          workspace: shared-gitops-configs
+
+    - name: gitops-suite-smtp-config-sendgrid
+      runAfter:
+        - gitops-suite-config
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: smtp_disabled_templates
+          value: $(params.smtp_disabled_templates)
+        - name: mas_smtpcfg_pod_template_yaml
+          value: $(params.mas_smtpcfg_pod_template_yaml)
+        - name: smtp_config_ca_certificate_file
+          value: $(params.smtp_config_ca_certificate_file)
+
+        - name: icn
+          value: $(params.sls_license_icn)
+        - name: mas_domain
+          value: $(params.mas_domain)
+        - name: cis_mas_domain
+          value: $(params.cis_mas_domain)
+        - name: cis_crn
+          value: $(params.cis_crn)
+      taskRef:
+        kind: Task
+        name: gitops-suite-smtp-config-sendgrid
+      when:
+        - input: "$(params.smtp_host)"
+          operator: in
+          values: [""]
+        - input: "$(params.smtp_use_sendgrid)"
+          operator: in
+          values: ["true"]
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: shared-gitops-configs
+          workspace: shared-gitops-configs
+
+
+    # 6. MAS Suite IDP Config
+    # -------------------------------------------------------------------------
+    - name: gitops-suite-idp-config
+      runAfter:
+        - gitops-suite-config
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: github_pat
+          value: $(params.github_pat)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: ldap_url
+          value: $(params.ldap_url)
+        - name: ldap_basedn
+          value: $(params.ldap_basedn)
+        - name: ldap_userid_map
+          value: $(params.ldap_userid_map)
+        - name: ldap_certificate_file
+          value: $(params.ldap_certificate_file)
+        - name: cluster_url
+          value: $(params.cluster_url)
+      taskRef:
+        kind: Task
+        name: gitops-suite-idp-config
+      when:
+        - input: "$(params.ldap_url)"
+          operator: notin
+          values: [""]
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: shared-additional-configs
+          workspace: shared-additional-configs
+
+
+    # 6. MAS Suite App Config
+    # -------------------------------------------------------------------------
+    - name: gitops-maf-config
+      runAfter:
+        - gitops-suite-config
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: github_pat
+          value: $(params.github_pat)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: maf_enabled
+          value: $(params.maf_enabled)
+        - name: mas_appcfg_pod_template_yaml
+          value: $(params.mas_appcfg_pod_template_yaml)
+        - name: maf_storageClassName
+          value: $(params.maf_storageClassName)
+        - name: maf_size
+          value: $(params.maf_size)
+      taskRef:
+        kind: Task
+        name: gitops-app-config
+      when:
+        - input: "$(params.maf_enabled)"
+          operator: in
+          values: ["true"]
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: shared-gitops-configs
+          workspace: shared-gitops-configs
+
+    # -------------------------------------------------------------------------
+    # Deprovision task section
+    # -------------------------------------------------------------------------
+
+    # 1. Deprovision SendGrid subuser
+    # -------------------------------------------------------------------------
+    - name: gitops-deprovision-suite-sendgrid-subuser
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: icn
+          value: $(params.sls_license_icn)
+        - name: cis_mas_domain
+          value: $(params.cis_mas_domain)
+        - name: cis_crn
+          value: $(params.cis_crn)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+      taskRef:
+        kind: Task
+        name: gitops-deprovision-suite-sendgrid-subuser
+      when:
+        # Always run this task when smtp.use_sendgrid is unset (and we're running in an internal IBM toolchain - see below)
+        # Task will still complete successfully even if it is a no-op
+        - input: "$(params.smtp_use_sendgrid)"
+          operator: notin
+          values: ["true"]
+
+        # Task uses an IBM internal image and cannot be used outside of the internal IBM Toolchains
+        # To make sure this task is only run when this is the case, reference a field that
+        # but corresponds to another IBM-internal only feature that will also still be present after smtp config is removed
+        # sls.license.icn is a good choice for this, it also happens to be a required input to the sendgrid scripts
+        - input: "$(params.sls_license_icn)"
+          operator: notin
+          values: [""]
+      workspaces:
+        - name: configs
+          workspace: configs
+
+    # 2. Deprovision SMTP config
+    # -------------------------------------------------------------------------
+    - name: gitops-deprovision-suite-smtp-config
+      params:
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/gitops-params.yml.j2') | indent(8) }}
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/secrets-params.yml.j2') | indent(8) }}
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/git-params.yml.j2') | indent(8) }}
+
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+
+      taskRef:
+        kind: Task
+        name: gitops-deprovision-suite-smtp-config
+      when:
+        - input: "$(params.smtp_host)"
+          operator: in
+          values: [""]
+        - input: "$(params.smtp_use_sendgrid)"
+          operator: notin
+          values: ["true"]
+      workspaces:
+        - name: configs
+          workspace: configs
+
+    # 3. Deprovision IDP config
+    # -------------------------------------------------------------------------
+    - name: gitops-deprovision-suite-idp-config
+      params:
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/gitops-params.yml.j2') | indent(8) }}
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/secrets-params.yml.j2') | indent(8) }}
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/git-params.yml.j2') | indent(8) }}
+
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+
+      taskRef:
+        kind: Task
+        name: gitops-deprovision-suite-idp-config
+      when:
+        - input: "$(params.ldap_url)"
+          operator: in
+          values: [""]
+      workspaces:
+        - name: configs
+          workspace: configs
+
+
+    # 3. Deprovision app config
+    # -------------------------------------------------------------------------
+    - name: gitops-deprovision-maf-app-config
+      runAfter:
+        - gitops-suite-config
+      params:
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/gitops-params.yml.j2') | indent(8) }}
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/secrets-params.yml.j2') | indent(8) }}
+        {{ lookup('template', pipeline_src_dir ~ '/taskdefs/gitops/common/git-params.yml.j2') | indent(8) }}
+
+        - name: mas_instance_id
+          value: $(params.mas_instance_id)
+        - name: maf_enabled
+          value: $(params.maf_enabled)
+      taskRef:
+        kind: Task
+        name: gitops-delete-app-config
+      when:
+        - input: "$(params.maf_enabled)"
+          operator: in
+          values: ["", "false"]
+      workspaces:
+        - name: configs
+          workspace: configs

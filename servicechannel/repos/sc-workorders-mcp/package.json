@@ -1,0 +1,45 @@
+{
+  "name": "sc-workorders-mcp",
+  "version": "0.11.0",
+  "description": "Read-only MCP server wrapping ServiceChannel's Sandbox2 OData API for work order queries",
+  "license": "MIT",
+  "private": true,
+  "author": "Zac Wolf",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zwolf25/sc-workorders-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "servicechannel"
+  ],
+  "type": "module",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node --env-file=.env dist/src/index.js",
+    "check-auth": "npm run build && node --env-file=.env dist/src/check-auth.js",
+    "test": "npm run build && node --env-file=.env dist/test.js",
+    "test:unit": "npm run build && node dist/unit.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^22.10.0",
+    "eslint": "^10.10.0",
+    "prettier": "^3.9.7",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.70.0"
+  }
+}

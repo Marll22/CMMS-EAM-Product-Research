@@ -1,0 +1,140 @@
+---
+
+# 1. Check for undefined properties that do not have a default
+# -----------------------------------------------------------------------------
+- name: "Fail if required properties are not provided"
+  assert:
+    that:
+      - mas_instance_id is defined and mas_instance_id is not none and mas_instance_id != ""
+      - mas_app_id is defined and mas_app_id is not none and mas_app_id != ""
+      - mas_workspace_id is defined and mas_workspace_id is not none and mas_workspace_id != ""
+    fail_msg: "Missing one or more required properties"
+
+
+# 2. Load var files
+# -----------------------------------------------------------------------------
+- name: Load mas_appws variables
+  include_vars: "vars/{{ mas_app_id }}.yml"
+
+- name: Load mas_app variables
+  include_vars: "{{ role_path }}/../suite_app_install/vars/{{ mas_app_id }}.yml"
+
+
+# 3. Run Application Specific Pre-configuration
+# -----------------------------------------------------------------------------
+# The following will auto determine storage classes to be used as persistent
+# volumes for Manage attachments/BIM configurations (Manage OOTB features)
+- name: Determine Storage Class for {{ mas_app_id }} application
+  when:
+    - mas_appws_spec is not defined
+    - mas_app_id in ['manage','health']
+    - mas_app_settings_persistent_volumes_flag or mas_app_settings_server_bundles_size in ['jms','snojms']
+  include_tasks: "tasks/determine-storage-classes.yml"
+
+# Monitor requires an RWX storage class to be explicitly set in the workspace spec.
+# The Monitor operator's built-in detection only knows Classic ROKS (ibm.io/ibmc-file)
+# and Ceph provisioners — it does not recognise vpc.file.csi.ibm.io (VPC file CSI).
+# We resolve the correct RWX class here so defaultspecs/monitor.yml can reference it.
+- name: Determine default storage classes for Monitor workspace
+  when:
+    - mas_appws_spec is not defined
+    - mas_app_id == 'monitor'
+  include_tasks: "{{ role_path }}/../../common_tasks/default_storage_classes.yml"
+
+# Pre-config specific application settings before workspace CR be deployed
+- name: "Run Manage specific pre-configuration"
+  when:
+    - mas_appws_spec is not defined
+    - mas_app_id is in ['manage'] # applications which have something to process before configuration
+  include_tasks: "tasks/{{ mas_app_id }}/pre-config/main.yml"
+
+# Resolve the WSL project ID that will be used by Predict
+- name: Lookup Watson Studio Project ID
+  when:
+    - mas_appws_spec is not defined
+    - mas_app_id is in ['predict']
+  include_tasks: "tasks/determine-watson-studio-id.yml"
+
+
+# 4. Load default application workspace spec, if user does not provide one
+# -----------------------------------------------------------------------------
+
+- name: Run initialization tasks for {{ mas_app_id }} application
+  when:
+    - mas_appws_spec is not defined
+    - mas_app_id in ['facilities']
+  include_tasks: "tasks/facilities/initialize.yml"
+
+- name: Load default application workspace spec
+  when: mas_appws_spec is not defined or mas_appws_spec == ""
+  include_vars: "vars/defaultspecs/{{ mas_app_id }}.yml"
+
+
+# 5. Provide debug information
+# -----------------------------------------------------------------------------
+- name: "Configure namespace"
+  set_fact:
+    mas_namespace: "mas-{{ mas_instance_id }}-core"
+    mas_app_namespace: "mas-{{ mas_instance_id }}-{{ mas_app_id }}"
+
+- name: "Debug information"
+  debug:
+    msg:
+      - "Instance ID ............................ {{ mas_instance_id }}"
+      - "Application ID ......................... {{ mas_app_id }}"
+      - "Workspace ID ........................... {{ mas_workspace_id }}"
+      - "Application namespace .................. {{ mas_app_namespace }}"
+      - "JDBC Binding ........................... {{ mas_appws_bindings_jdbc | default('<undefined>', true) }}"
+      - "Templated workspace CR ................. {{ lookup('template', 'templates/workspace.yml.j2') }}"
+      - "Skip Image Build ....................... {{ mas_app_settings_skip_image_build | default('<not set>', true) }}"
+
+
+# 6. Workspace configuration
+# -----------------------------------------------------------------------------
+- name: Configure application in workspace
+  kubernetes.core.k8s:
+    state: present
+    namespace: "{{ mas_app_namespace }}"
+    template: "templates/workspace.yml.j2"
+
+
+# 7. Check if the application is ready
+# -----------------------------------------------------------------------------
+# Workspaces can only be configured when an application is in Ready state.
+#
+# If the application is not in ready state we can fail fast rather than waiting
+# for the workspace to be Ready -- because it never will!
+- name: "Verify application is ready"
+  ibm.mas_devops.wait_for_app_ready:
+    instance_id: "{{ mas_instance_id }}"
+    application_id: "{{ mas_app_id }}"
+    retries: 10
+    delay: 30
+
+
+# 8. Wait for application workspace to be ready
+# -----------------------------------------------------------------------------
+- name: "Wait for application workspace to be ready ({{ mas_app_cfg_delay }}s delay)"
+  ibm.mas_devops.wait_for_app_ready:
+    instance_id: "{{ mas_instance_id }}"
+    application_id: "{{ mas_app_id }}"
+    workspace_id: "{{ mas_workspace_id }}"
+    retries: "{{ mas_app_cfg_retries }}"
+    delay: "{{ mas_app_cfg_delay }}"
+
+
+# 9. Run Application Specific Post-configuration
+# -----------------------------------------------------------------------------
+# Post-config specific application settings after workspace CR be successfully deployed
+- name: "Run application-specific post-configuration"
+  when: mas_app_id is in ['manage']
+  include_tasks: "tasks/{{ mas_app_id }}/post-config/main.yml"
+
+- name: "Wait for application workspace to be ready after post-configuration"
+  when: mas_app_id is in ['manage']
+  ibm.mas_devops.wait_for_app_ready:
+    instance_id: "{{ mas_instance_id }}"
+    application_id: "{{ mas_app_id }}"
+    workspace_id: "{{ mas_workspace_id }}"
+    retries: "{{ mas_app_cfg_retries }}"
+    delay: "{{ mas_app_cfg_delay }}"

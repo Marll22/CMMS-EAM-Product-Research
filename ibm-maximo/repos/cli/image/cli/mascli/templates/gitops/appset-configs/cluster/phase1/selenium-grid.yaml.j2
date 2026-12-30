@@ -1,0 +1,36 @@
+merge-key: "{{ ACCOUNT_ID }}/{{ CLUSTER_ID }}"
+
+selenium_grid:
+  namespace: selenium
+  version: 0.63.0
+{%- if SELENIUM_GRID_REPO_URL is defined and SELENIUM_GRID_REPO_URL != '' %}
+  repo_url: {{ SELENIUM_GRID_REPO_URL }}
+{%- endif %}
+  values:
+    hub:
+      imageTag: 4.52.0-20261101
+    chromeNode:
+      imageTag: 4.52.0-20261101
+      imageName: node-chromium
+      resources:
+        requests:
+          memory: "1Gi"
+          cpu: "1"
+        limits:
+          memory: "2Gi"
+          cpu: "1"
+    firefoxNode:
+      enabled: false
+    edgeNode:
+      enabled: false
+    autoscaling:
+      enabled: true
+      scalingType: job
+      scaledOptions:
+        maxReplicaCount: 999
+      scaledJobOptions:
+        scalingStrategy:
+          strategy: default
+    ingress:
+      hostname: selenium-grid.local
+      path: /selenium

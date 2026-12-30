@@ -1,0 +1,702 @@
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: gitops-mas-cluster
+spec:
+  description: MAS Cluster scope
+  workspaces:
+    - name: configs
+    - name: gitops-cluster-configs
+  params:
+    - name: cluster_name
+      type: string
+    - name: cluster_url
+      type: string
+    - name: custom_labels
+      type: string
+    - name: account
+      type: string
+    - name: git_branch
+      type: string
+    - name: github_org
+      type: string
+    - name: github_repo
+      type: string
+    - name: github_host
+      type: string
+    - name: github_user
+      type: string
+    - name: git_commit_msg
+      type: string
+    - name: secrets_path
+      type: string
+    - name: avp_aws_secret_region
+      type: string
+    - name: avp_type
+      type: string
+      default: "aws"
+    - name: redhat_cert_manager_install_plan
+      type: string
+      default: "Automatic"
+
+    - name: slack_channel_id
+      type: string
+
+    - name: mas_catalog_version
+      type: string
+    - name: mas_catalog_build_id
+      type: string
+      default: ""
+    - name: mas_catalog_image
+      type: string
+
+    - name: role_arn
+      type: string
+    - name: efs_catalog_source
+      type: string
+      default: "redhat-operators"
+    - name: efs_catalog_source_namespace
+      type: string
+      default: "openshift-marketplace"
+    - name: efs_channel
+      type: string
+      default: "stable"
+    - name: efs_subscription_source_namespace
+      type: string
+      default: "openshift-cluster-csi-drivers"
+    - name: efs_install_action
+      type: string
+      default: ""
+    - name: default_file_storage_class
+      type: string
+      default: "generated(efs)"
+
+    - name: dro_enabled
+      type: string
+      default: ""
+    - name: dro_namespace
+      type: string
+      default: "ibm-software-central"
+    - name: dro_cmm_setup
+      type: string
+      default: "false"
+    - name: dro_cmm_auth_url
+      type: string
+      default: ""
+    - name: dro_cmm_cmm_url
+      type: string
+      default: ""
+    - name: dro_install_plan
+      type: string
+      default: "Automatic"
+    - name: imo_install_plan
+      type: string
+      default: "Automatic"
+    - name: dro_public_domain
+      type: string
+      default: ""
+    - name: dro_cis_crn
+      type: string
+      default: ""
+    - name: mas_environment_type
+      type: string
+      default: ""
+
+    - name: nvidia_gpu_action
+      type: string
+      default: ""
+    - name: nfd_namespace
+      type: string
+      default: openshift-nfd
+    - name: nfd_channel
+      type: string
+      default: stable
+    - name: nfd_install_plan
+      type: string
+      default: "Automatic"
+    - name: gpu_namespace
+      type: string
+      default: nvidia-gpu-operator
+    - name: gpu_channel
+      type: string
+      default: v26.3
+    - name: gpu_install_plan
+      type: string
+      default: "Automatic"
+    - name: gpu_driver_version
+      type: string
+      default: 575.57.08
+    - name: gpu_driver_repository_path
+      type: string
+      default: nvcr.io/nvidia
+    - name: nfd_image
+      type: string
+      default: "registry.redhat.io/openshift4/ose-node-feature-discovery-rhel9@sha256:45192fef5a1250ee573975ced1e897662116d5a30a1f8f4baa4497f64933fba3"
+
+    - name: cis_compliance_install_plan
+      type: string
+      default: "Automatic"
+
+    - name: custom_sa_namespace
+      type: string
+    - name: custom_sa_details
+      type: string
+
+    - name: cluster_promotion_target_github_host
+      type: string
+      default: ''
+    - name: cluster_promotion_target_github_repo
+      type: string
+      default: ''
+    - name: cluster_promotion_target_github_org
+      type: string
+      default: ''
+    - name: cluster_promotion_target_github_path
+      type: string
+      default: ''
+    - name: cluster_promotion_target_git_branch
+      type: string
+      default: ''
+    - name: cluster_promotion_create_target_pr
+      type: string
+      default: ''
+    - name: cluster_promotion_target_pr_title
+      type: string
+      default: ''
+    - name: cluster_promotion_cluster_values
+      type: string
+      default: ''
+    - name: install_selenium_grid
+      type: string
+      default: ''
+    - name: devops_build_number
+      type: string
+      default: ''
+    - name: dns_provider
+      type: string
+      default: cis
+    - name: ocp_cluster_domain
+      type: string
+      default: ""
+    - name: ingress
+      type: string
+      default: "false"
+    - name: cluster_nonshared
+      type: string
+      default: "false"
+
+    - name: group_sync_operator_cron_schedule
+      type: string
+      default: ''
+    - name: group_sync_operator_isv_tenant_url
+      type: string
+      default: ''
+    - name: group_sync_operator_isv_groups
+      type: string
+      default: ''
+
+    - name: ibm_rbac_binding_to_group
+      type: string
+      default: ''
+
+    - name: falcon_operator_cloud_region
+      type: string
+      default: ''
+    - name: falcon_operator_node_sensor
+      type: string
+      default: ''
+
+    - name: cluster_logging_operator_install
+      type: string
+      default: "false"
+    - name: cluster_logging_operator_use_syslog_forwarder
+      type: string
+      default: "false"
+    - name: cluster_logging_operator_environment_type
+      type: string
+      default: ""
+    - name: cluster_logging_operator_additional_exclude_containers
+      type: string
+      default: ""
+    - name: cluster_logging_operator_install_plan
+      type: string
+      default: "Automatic"
+    - name: cluster_logging_operator_channel
+      type: string
+      default: "stable-5.9"
+    - name: cluster_logging_operator_setup_log_forwarding
+      type: string
+      default: "false"
+    - name: cluster_logging_operator_log_forwarder_client_url
+      type: string
+      default: ""
+    - name: cluster_logging_operator_syslog_forwarder_version
+      type: string
+      default: "1.8-amd64"
+    - name: cluster_logging_operator_dlc_ca_bundle_file
+      type: string
+      default: ""
+
+    - name: instana_agent_operator_install
+      type: string
+      default: 'false'
+    - name: instana_agent_operator_endpoint_host
+      type: string
+      default: ''
+    - name: instana_agent_operator_endpoint_port
+      type: string
+      default: ''
+    - name: instana_agent_operator_env
+      type: string
+      default: ''
+    - name: instana_agent_operator_jks_storage_class
+      type: string
+      default: ''
+    - name: instana_agent_operator_pod_template_yaml
+      type: string
+      default: ''
+
+    - name: provisioner_namespace
+      type: string
+      default: 'mas-provisioner'
+    - name: provisioner_version
+      type: string
+      default: ''
+    - name: provisioner_domain
+      type: string
+      default: ''
+    - name: provisioner_status_repo_url
+      type: string
+      default: ''
+    - name: provisioner_base_branch
+      type: string
+      default: ''
+    - name: provisioner_service_port
+      type: string
+      default: ''
+    - name: provisioner_account_alias
+      type: string
+      default: ''
+    - name: provisioner_enable_mtls
+      type: string
+      default: ''
+    - name: provisioner_enable_ocm_alert
+      type: string
+      default: ''
+    - name: provisioner_async_poll_interval
+      type: string
+      default: ''
+    - name: provisioner_async_poll_max
+      type: string
+      default: ''
+    - name: provisioner_csb_client_ca_cert_file
+      type: string
+      default: ''
+    - name: provisioner_recommend_cluster
+      type: string
+      default: 'false'
+    - name: provisioner_storage_class
+      type: string
+      default: ''
+    - name: provisioner_instana_url_prefix
+      type: string
+      default: ''
+    - name: provisioner_git_root_ca_certificate_file
+      type: string
+      default: ''
+    - name: provisioner_mas_annotations_repo_url
+      type: string
+      default: ''
+
+  tasks:
+
+    - name: gitops-cluster
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: custom_labels
+          value: $(params.custom_labels)
+        - name: account
+          value: $(params.account)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: github_user
+          value: $(params.github_user)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: redhat_cert_manager_install_plan
+          value: $(params.redhat_cert_manager_install_plan)
+
+        - name: slack_channel_id
+          value: $(params.slack_channel_id)
+
+        - name: mas_catalog_version
+          value: $(params.mas_catalog_version)
+        - name: mas_catalog_build_id
+          value: $(params.mas_catalog_build_id)
+        - name: mas_catalog_image
+          value: $(params.mas_catalog_image)
+
+        - name: custom_sa_namespace
+          value: $(params.custom_sa_namespace)
+        - name: custom_sa_details
+          value: $(params.custom_sa_details)
+
+        - name: cluster_promotion_target_github_host
+          value: $(params.cluster_promotion_target_github_host)
+        - name: cluster_promotion_target_github_repo
+          value: $(params.cluster_promotion_target_github_repo)
+        - name: cluster_promotion_target_github_org
+          value: $(params.cluster_promotion_target_github_org)
+        - name: cluster_promotion_target_github_path
+          value: $(params.cluster_promotion_target_github_path)
+        - name: cluster_promotion_target_git_branch
+          value: $(params.cluster_promotion_target_git_branch)
+        - name: cluster_promotion_create_target_pr
+          value: $(params.cluster_promotion_create_target_pr)
+        - name: cluster_promotion_target_pr_title
+          value: $(params.cluster_promotion_target_pr_title)
+        - name: cluster_promotion_cluster_values
+          value: $(params.cluster_promotion_cluster_values)
+
+        - name: install_selenium_grid
+          value: $(params.install_selenium_grid)
+
+        - name: devops_build_number
+          value: $(params.devops_build_number)
+
+        - name: ocp_cluster_domain
+          value: $(params.ocp_cluster_domain)
+        - name: dns_provider
+          value: $(params.dns_provider)
+        - name: ingress
+          value: $(params.ingress)
+        - name: cluster_nonshared
+          value: $(params.cluster_nonshared)
+
+        - name: group_sync_operator_cron_schedule
+          value: $(params.group_sync_operator_cron_schedule)
+        - name: group_sync_operator_isv_tenant_url
+          value: $(params.group_sync_operator_isv_tenant_url)
+        - name: group_sync_operator_isv_groups
+          value: $(params.group_sync_operator_isv_groups)
+
+        - name: ibm_rbac_binding_to_group
+          value: $(params.ibm_rbac_binding_to_group)
+
+        - name: falcon_operator_cloud_region
+          value: $(params.falcon_operator_cloud_region)
+        - name: falcon_operator_node_sensor
+          value: $(params.falcon_operator_node_sensor)
+
+        - name: cluster_logging_operator_install
+          value: $(params.cluster_logging_operator_install)
+        - name: cluster_logging_operator_use_syslog_forwarder
+          value: $(params.cluster_logging_operator_use_syslog_forwarder)
+        - name: cluster_logging_operator_environment_type
+          value: $(params.cluster_logging_operator_environment_type)
+        - name: cluster_logging_operator_additional_exclude_containers
+          value: $(params.cluster_logging_operator_additional_exclude_containers)
+        - name: cluster_logging_operator_install_plan
+          value: $(params.cluster_logging_operator_install_plan)
+        - name: cluster_logging_operator_channel
+          value: $(params.cluster_logging_operator_channel)
+        - name: cluster_logging_operator_log_forwarder_client_url
+          value: $(params.cluster_logging_operator_log_forwarder_client_url)
+        - name: cluster_logging_operator_setup_log_forwarding
+          value: $(params.cluster_logging_operator_setup_log_forwarding)
+        - name: cluster_logging_operator_syslog_forwarder_version
+          value: $(params.cluster_logging_operator_syslog_forwarder_version)
+        - name: cluster_logging_operator_dlc_ca_bundle_file
+          value: $(params.cluster_logging_operator_dlc_ca_bundle_file)
+
+        - name: instana_agent_operator_install
+          value: $(params.instana_agent_operator_install)
+        - name: instana_agent_operator_endpoint_host
+          value: $(params.instana_agent_operator_endpoint_host)
+        - name: instana_agent_operator_endpoint_port
+          value: $(params.instana_agent_operator_endpoint_port)
+        - name: instana_agent_operator_env
+          value: $(params.instana_agent_operator_env)
+        - name: instana_agent_operator_jks_storage_class
+          value: $(params.instana_agent_operator_jks_storage_class)
+        - name: instana_agent_operator_pod_template_yaml
+          value: $(params.instana_agent_operator_pod_template_yaml)
+
+      taskRef:
+        kind: Task
+        name: gitops-cluster
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: gitops-cluster-configs
+          workspace: gitops-cluster-configs
+
+    - name: gitops-efs-csi-driver
+      runAfter:
+        - gitops-cluster
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: account
+          value: $(params.account)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: role_arn
+          value: $(params.role_arn)
+        - name: efs_catalog_source
+          value: $(params.efs_catalog_source)
+        - name: efs_catalog_source_namespace
+          value: $(params.efs_catalog_source_namespace)
+        - name: efs_channel
+          value: $(params.efs_channel)
+        - name: efs_subscription_source_namespace
+          value: $(params.efs_subscription_source_namespace)
+        - name: default_file_storage_class
+          value: $(params.default_file_storage_class)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: avp_type
+          value: $(params.avp_type)
+      taskRef:
+        kind: Task
+        name: gitops-efs-csi-driver
+      when:
+        - input: "$(params.efs_install_action)"
+          operator: in
+          values: ["install"]
+      workspaces:
+        - name: configs
+          workspace: configs
+
+
+    - name: gitops-dro
+      runAfter:
+        - gitops-cluster
+      when:
+        - input: "$(params.dro_enabled)"
+          operator: notin
+          values: [""]
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: account
+          value: $(params.account)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: dro_namespace
+          value: $(params.dro_namespace)
+        - name: dro_cmm_setup
+          value: $(params.dro_cmm_setup)
+        - name: dro_cmm_auth_url
+          value: $(params.dro_cmm_auth_url)
+        - name: dro_cmm_cmm_url
+          value: $(params.dro_cmm_cmm_url)
+        - name: dro_install_plan
+          value: $(params.dro_install_plan)
+        - name: imo_install_plan
+          value: $(params.imo_install_plan)
+        - name: dro_public_domain
+          value: $(params.dro_public_domain)
+        - name: dro_cis_crn
+          value: $(params.dro_cis_crn)
+        - name: mas_environment_type
+          value: $(params.mas_environment_type)
+      taskRef:
+        kind: Task
+        name: gitops-dro
+      workspaces:
+        - name: configs
+          workspace: configs
+
+    - name: gitops-cis-compliance
+      runAfter:
+        - gitops-cluster
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: account
+          value: $(params.account)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: cis_compliance_install_plan
+          value: $(params.cis_compliance_install_plan)
+      taskRef:
+        kind: Task
+        name: gitops-cis-compliance
+      workspaces:
+        - name: configs
+          workspace: configs
+
+    - name: gitops-nvidia-gpu
+      runAfter:
+        - gitops-cluster
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: account
+          value: $(params.account)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: nfd_namespace
+          value: $(params.nfd_namespace)
+        - name: nfd_channel
+          value: $(params.nfd_channel)
+        - name: nfd_install_plan
+          value: $(params.nfd_install_plan)
+        - name: nfd_image
+          value: $(params.nfd_image)
+        - name: gpu_namespace
+          value: $(params.gpu_namespace)
+        - name: gpu_channel
+          value: $(params.gpu_channel)
+        - name: gpu_install_plan
+          value: $(params.gpu_install_plan)
+        - name: gpu_driver_version
+          value: $(params.gpu_driver_version)
+        - name: gpu_driver_repository_path
+          value: $(params.gpu_driver_repository_path)
+      workspaces:
+        - name: configs
+          workspace: configs
+      taskRef:
+        kind: Task
+        name: gitops-nvidia-gpu
+      when:
+        - input: "$(params.nvidia_gpu_action)"
+          operator: in
+          values: ["install"]
+
+    - name: gitops-mas-provisioner
+      runAfter:
+        - gitops-cluster
+      params:
+        - name: cluster_name
+          value: $(params.cluster_name)
+        - name: cluster_url
+          value: $(params.cluster_url)
+        - name: account
+          value: $(params.account)
+        - name: avp_aws_secret_region
+          value: $(params.avp_aws_secret_region)
+        - name: secrets_path
+          value: $(params.secrets_path)
+        - name: git_branch
+          value: $(params.git_branch)
+        - name: github_org
+          value: $(params.github_org)
+        - name: github_repo
+          value: $(params.github_repo)
+        - name: github_host
+          value: $(params.github_host)
+        - name: git_commit_msg
+          value: $(params.git_commit_msg)
+        - name: provisioner_namespace
+          value: $(params.provisioner_namespace)
+        - name: provisioner_version
+          value: $(params.provisioner_version)
+        - name: provisioner_domain
+          value: $(params.provisioner_domain)
+        - name: status_repo_url
+          value: $(params.provisioner_status_repo_url)
+        - name: base_branch
+          value: $(params.provisioner_base_branch)
+        - name: service_port
+          value: $(params.provisioner_service_port)
+        - name: account_alias
+          value: $(params.provisioner_account_alias)
+        - name: async_poll_interval
+          value: $(params.provisioner_async_poll_interval)
+        - name: async_poll_max
+          value: $(params.provisioner_async_poll_max)
+        - name: enable_mtls
+          value: $(params.provisioner_enable_mtls)
+        - name: enable_ocm_alert
+          value: $(params.provisioner_enable_ocm_alert)
+        - name: csb_client_ca_certificate_file
+          value: $(params.provisioner_csb_client_ca_cert_file)
+        - name: recommend_cluster
+          value: $(params.provisioner_recommend_cluster)
+        - name: provisioner_storage_class
+          value: $(params.provisioner_storage_class)
+        - name: instana_url_prefix
+          value: $(params.provisioner_instana_url_prefix)
+        - name: git_root_ca_certificate_file
+          value: $(params.provisioner_git_root_ca_certificate_file)
+        - name: mas_annotations_repo_url
+          value: $(params.provisioner_mas_annotations_repo_url)
+      taskRef:
+        kind: Task
+        name: gitops-mas-provisioner
+      workspaces:
+        - name: configs
+          workspace: configs
+        - name: gitops-cluster-configs
+          workspace: gitops-cluster-configs
+      when:
+        - input: "$(params.provisioner_status_repo_url)"
+          operator: notin
+          values: [""]
