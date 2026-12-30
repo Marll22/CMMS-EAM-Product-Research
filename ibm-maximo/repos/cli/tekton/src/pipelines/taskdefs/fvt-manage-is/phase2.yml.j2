@@ -1,0 +1,166 @@
+# -----------------------------------------------------------------------------
+# PHASE 2
+# - fvt-manage-acm-api             # ACM
+# - fvt-manage-acm-ui              # ACM
+# - fvt-manage-hse-api             # HSE
+# - fvt-manage-hse-ui              # HSE
+# - fvt-manage-serviceprovider-api # Service Provider
+# - fvt-manage-serviceprovider-ui  # Service Provider
+# - fvt-manage-vegm-ui             # VEGM
+# - fvt-manage-aip-ui              # AIP
+# -----------------------------------------------------------------------------
+
+# ACM
+# -----------------------------------------------------------------------------
+# ACM - API Tests
+- name: fvt-manage-acm-api
+  {{ lookup('template', 'taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: acm-api
+  when:
+    - input: "acm"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# ACM - UI
+- name: fvt-manage-acm-ui
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: acm-ui-bvt
+    - name: fvt_mas_appws_component
+      value: acm
+    - name: fvt_test_driver
+      value: tpae
+  when:
+    - input: "acm"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# HSE
+# -----------------------------------------------------------------------------
+# HSE - API Tests
+- name: fvt-manage-hse-api
+  {{ lookup('template', 'taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: hse-api
+  when:
+    - input: "hse"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# HSE - UI
+- name: fvt-manage-hse-ui
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: hse-ui-mvt
+    - name: fvt_mas_appws_component
+      value: hse
+    - name: fvt_test_driver
+      value: tpae
+  when:
+    - input: "hse"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# Service Provider
+# -----------------------------------------------------------------------------
+# Service Provider - API Tests
+- name: fvt-manage-serviceprovider-api
+  {{ lookup('template', 'taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: serviceprovider-api
+  when:
+    - input: "serviceprovider"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# Service Provider - UI
+- name: fvt-manage-serviceprovider-ui
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: serviceprovider-ui-bvt
+    - name: fvt_mas_appws_component
+      value: serviceprovider
+    - name: fvt_test_driver
+      value: tpae
+  when:
+    - input: "serviceprovider"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# VEGM
+# -----------------------------------------------------------------------------
+# VEGM - UI
+- name: fvt-manage-vegm-ui
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: vegm-ui-mvt
+    - name: fvt_mas_appws_component
+      value: vegm
+    - name: fvt_test_driver
+      value: tpae
+  when:
+    - input: "vegm"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python
+
+# AIP
+# -----------------------------------------------------------------------------
+# AIP - UI
+- name: fvt-manage-aip-ui
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: aip-reg
+    - name: fvt_mas_appws_component
+      value: aip
+    - name: fvt_test_driver
+      value: graphite
+  when:
+    - input: "aip"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-health-testng-desktop
+    - fvt-health-python

@@ -1,0 +1,169 @@
+# Why are these suites disruptive?
+# - smtp: only test_smtpcfg is disruptive - deletes and recreates SMTPCfg multiple times
+# - trustcas: changes Suite config and verifies using SCIM whether defult CAs are included (or not) in the truststore
+# - pathbasedrouting: non-disruptive (read-only route domain check)
+# - adoptionusagemetering: I can't see anything disruptive happening in this suite at all !?
+# - coreidp-ldap: reconfigures MAS IDP multiple times
+# - coreidp-saml: reconfigures MAS IDP multiple times
+# - coreidp-saml-ui: ??
+# - coreidp-ssoconfig: ??
+# - licensingapi: ??
+# - usagebilling - simulates app and addon installs, creates and deletes users, disables billing cron jobs, runs billingjobs etc.
+# - operatormaturity: non-disruptive, we just want it to be the last thing that runs
+
+
+# 1. authservice ~3m
+# -----------------------------------------------------------------------------
+- name: authservice
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: authservice
+  runAfter: {{ runAfter }}
+
+# 2. smtp
+# -------------------------------------------------------------------------
+- name: smtp
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: smtp
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - authservice
+
+# 3. core-trustcas
+# -------------------------------------------------------------------------
+- name: core-trustcas
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: core-trustcas
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - authservice
+
+# 4. adoptionusagemetering
+# -------------------------------------------------------------------------
+- name: adoptionusagemetering
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: adoptionusagemetering
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - authservice
+
+# 5. pathbasedrouting
+# -------------------------------------------------------------------------
+# Read-only check that core Routes use the PBR domain (skipped unless routingMode is "path").
+- name: pathbasedrouting
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: pathbasedrouting
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - authservice
+
+# 6. coreidp-ldap
+# -------------------------------------------------------------------------
+- name: coreidp-ldap
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: coreidp-ldap
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - smtp
+    - core-trustcas
+    - adoptionusagemetering
+    - pathbasedrouting
+
+# 7. coreidp-saml
+# -------------------------------------------------------------------------
+- name: coreidp-saml
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: coreidp-saml
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - coreidp-ldap
+
+# 8. coreidp-saml-ui
+# -------------------------------------------------------------------------
+- name: coreidp-saml-ui
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: coreidp-saml-ui
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - coreidp-saml
+
+# 9. coreidp-oidc
+# -------------------------------------------------------------------------
+- name: coreidp-oidc
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: coreidp-oidc
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - coreidp-saml-ui
+
+# 10. coreidp-ssoconfig
+# -------------------------------------------------------------------------
+- name: coreidp-ssoconfig
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: coreidp-ssoconfig
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - coreidp-oidc
+
+# 11. licensingapi
+# -------------------------------------------------------------------------
+- name: licensingapi
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: licensingapi
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - coreidp-ssoconfig
+
+# 12. usagebilling
+# -------------------------------------------------------------------------
+- name: usagebilling
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: usagebilling
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - licensingapi
+  workspaces:
+    - name: configs
+      workspace: shared-configs
+    - name: pod-templates
+      workspace: shared-pod-templates
+
+# 13. operatormaturity
+# -------------------------------------------------------------------------
+- name: operatormaturity
+  {{ lookup('template', 'taskdefs/fvt-core/common/taskref.yml.j2') | indent(2) }}
+  params:
+    - name: fvt_test_suite
+      value: operatormaturity
+    {{ lookup('template', 'taskdefs/fvt-core/common/params.yml.j2') | indent(4) }}
+  runAfter:
+    - usagebilling
+  workspaces:
+    - name: configs
+      workspace: shared-configs
+    - name: pod-templates
+      workspace: shared-pod-templates

@@ -1,0 +1,9 @@
+# Manage FVT - Civil Infrastructure Selenium
+- name: fvt-manage-selenium-civil
+  {{ lookup('template', 'taskdefs/fvt-mobile/common/taskref-manage.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-mobile/common/params-manage.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: civil-bvt
+  runAfter:
+    - fvt-mob-schema-pre

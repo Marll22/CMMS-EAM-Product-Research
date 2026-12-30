@@ -1,0 +1,339 @@
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: mas-devops-aiservice
+spec:
+  params:
+    {{ lookup('template', task_src_dir ~ '/common/cli-params.yml.j2') | indent(4) }}
+
+    # AI Service Details
+    - name: aiservice_instance_id
+      type: string
+      description: AI Service Instance ID
+
+    # Application - Operator
+    - name: aiservice_channel
+      type: string
+      description: Catalog channel for the AI Service operator subscription
+
+    # Artifactory details
+    - name: mas_icr_cp
+      type: string
+      default: ""
+    - name: mas_icr_cpopen
+      type: string
+      default: ""
+
+    # Custom Label Support
+    - name: custom_labels
+      type: string
+      description: Optional MAS custom labels, comma separated list of key=value pairs
+      default: ""
+
+    # WatsonX params
+    - name: aiservice_watsonxai_apikey
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_url
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_project_id
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_deployment_id
+      type: string
+      description: WatsonX deployment ID for IBM Maximo AI Service
+      default: ""
+    - name: aiservice_watsonxai_space_id
+      type: string
+      description: WatsonX space ID for IBM Maximo AI Service
+      default: ""
+    - name: aiservice_watsonx_action
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_ca_crt
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_instance_id
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_username
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_version
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_on_prem
+      type: string
+      default: "This option is mandatory"
+    - name: aiservice_watsonxai_verify
+      type: string
+      default: "This option is mandatory"
+
+    # AI Service storage
+    - name: aiservice_s3_accesskey
+      type: string
+      default: ""
+    - name: aiservice_s3_secretkey
+      type: string
+      default: ""
+      default: ""
+    - name: aiservice_s3_host
+      type: string
+      default: "This option is mandatory"
+      default: ""
+    - name: aiservice_s3_port
+      type: string
+      default: "This option is mandatory"
+      default: ""
+    - name: aiservice_s3_ssl
+      type: string
+      default: "This option is mandatory"
+      default: ""
+    - name: aiservice_s3_region
+      type: string
+      default: "This option is mandatory"
+      default: ""
+    - name: aiservice_s3_bucket_prefix
+      type: string
+      default: ""
+    - name: aiservice_s3_tenants_bucket
+      type: string
+      default: "This option is mandatory"
+      default: ""
+    - name: aiservice_s3_templates_bucket
+      type: string
+      default: "This option is mandatory"
+      default: ""
+    - name: environment_type
+      type: string
+      description: Environment type
+      default: ""
+
+    # Tenant Entitlement
+    - name: tenant_entitlement_type
+      type: string
+    - name: tenant_entitlement_start_date
+      type: string
+    - name: tenant_entitlement_end_date
+      type: string
+    # Config file for scheduling constraints for AI workloads
+    - name: tenant_scheduling_cfg_file
+      type: string
+
+    - name: tenant_operator_cfg_file
+      type: string
+
+    # RSL
+    - name: rsl_ca_crt
+      type: string
+
+
+    # RHOAI flag
+    - name: rhoai
+
+    # Certificate Issuer
+    - name: aiservice_certificate_issuer
+      type: string
+
+    # Enable IPv6 networking
+    - name: enable_ipv6
+      type: string
+      description: Optional boolean parameter that when set to True, configures services in SingleStack IPv6 networking
+      default: "False"
+
+    - name: aiservice_domain
+      type: string
+      description: Custom domain for IBM Maximo AI Service
+      default: ""
+
+    # Database Configuration
+    - name: install_db2
+      type: string
+      description: Install DB2 in-cluster for AI Service (true/false)
+      default: ""
+    - name: aiservice_db_jdbc_url
+      type: string
+      description: JDBC URL for external database (Oracle/SQL Server/DB2)
+      default: ""
+    - name: aiservice_db_username
+      type: string
+      description: Database username for AI Service
+      default: ""
+    - name: aiservice_db_password
+      type: string
+      description: Database password for AI Service
+      default: ""
+    - name: aiservice_db_ca_cert
+      type: string
+      description: Database CA certificate (PEM format, optional for SSL/TLS)
+      default: ""
+
+  stepTemplate:
+    env:
+      {{ lookup('template', task_src_dir ~ '/common/cli-env.yml.j2') | indent(6) }}
+
+      # AI Service Details
+      - name: AISERVICE_INSTANCE_ID
+        value: $(params.aiservice_instance_id)
+      - name: AISERVICE_CHANNEL
+        value: $(params.aiservice_channel)
+      - name: MAS_CONFIG_DIR
+        value: /workspace/configs
+
+      # Artifactory Details
+      - name: MAS_ICR_CP
+        value: $(params.mas_icr_cp)
+      - name: MAS_ICR_CPOPEN
+        value: $(params.mas_icr_cpopen)
+
+      # Custom Label Support
+      - name: CUSTOM_LABELS
+        value: $(params.custom_labels)
+
+      # Watsonx
+      - name: AISERVICE_WATSONXAI_APIKEY
+        value: $(params.aiservice_watsonxai_apikey)
+      - name: AISERVICE_WATSONXAI_URL
+        value: $(params.aiservice_watsonxai_url)
+      - name: AISERVICE_WATSONXAI_PROJECT_ID
+        value: $(params.aiservice_watsonxai_project_id)
+      - name: AISERVICE_WATSONXAI_DEPLOYMENT_ID
+        value: $(params.aiservice_watsonxai_deployment_id)
+      - name: AISERVICE_WATSONXAI_SPACE_ID
+        value: $(params.aiservice_watsonxai_space_id)
+      - name: AISERVICE_WATSONX_ACTION
+        value: $(params.aiservice_watsonx_action)
+      - name: AISERVICE_WATSONXAI_CA_CRT
+        value: $(params.aiservice_watsonxai_ca_crt)
+      - name: AISERVICE_WATSONXAI_USERNAME
+        value: $(params.aiservice_watsonxai_username)
+      - name: AISERVICE_WATSONXAI_VERSION
+        value: $(params.aiservice_watsonxai_version)
+      - name: AISERVICE_WATSONXAI_INSTANCE_ID
+        value: $(params.aiservice_watsonxai_instance_id)
+      - name: AISERVICE_WATSONXAI_ON_PREM
+        value: $(params.aiservice_watsonxai_on_prem)
+      - name: AISERVICE_WATSONXAI_VERIFY
+        value: $(params.aiservice_watsonxai_verify)
+
+      # Opendatahub storage details
+      - name: AISERVICE_S3_ACCESSKEY
+        value: $(params.aiservice_s3_accesskey)
+      - name: AISERVICE_S3_SECRETKEY
+        value: $(params.aiservice_s3_secretkey)
+      - name: AISERVICE_S3_HOST
+        value: $(params.aiservice_s3_host)
+      - name: AISERVICE_S3_PORT
+        value: $(params.aiservice_s3_port)
+      - name: AISERVICE_S3_SSL
+        value: $(params.aiservice_s3_ssl)
+      - name: AISERVICE_S3_REGION
+        value: $(params.aiservice_s3_region)
+      - name: AISERVICE_S3_BUCKET_PREFIX
+        value: $(params.aiservice_s3_bucket_prefix)
+      - name: AISERVICE_S3_TENANTS_BUCKET
+        value: $(params.aiservice_s3_tenants_bucket)
+      - name: AISERVICE_S3_TEMPLATES_BUCKET
+        value: $(params.aiservice_s3_templates_bucket)
+
+      - name: ENVIRONMENT_TYPE
+        value: $(params.environment_type)
+
+      # Tenant Entitlement
+      - name: AISERVICE_TENANT_ENTITLEMENT_TYPE
+        value: $(params.tenant_entitlement_type)
+      - name: AISERVICE_TENANT_ENTITLEMENT_START_DATE
+        value: $(params.tenant_entitlement_start_date)
+      - name: AISERVICE_TENANT_ENTITLEMENT_END_DATE
+        value: $(params.tenant_entitlement_end_date)
+      - name: AISERVICE_TENANT_SCHEDULING_CONFIG_FILE
+        value: $(params.tenant_scheduling_cfg_file)
+      
+      - name: AISERVICE_TENANT_OPERATOR_CONFIG_FILE
+        value: $(params.tenant_operator_cfg_file)
+
+      # RSL
+      - name: RSL_CA_CRT
+        value: $(params.rsl_ca_crt)
+
+      # Certificate Issuer
+      - name: AISERVICE_CERTIFICATE_ISSUER
+        value: $(params.aiservice_certificate_issuer)
+
+      # Enable IPv6
+      - name: OCP_ENABLE_IPV6
+        value: $(params.enable_ipv6)
+
+      - name: AISERVICE_DOMAIN
+        value: $(params.aiservice_domain)
+
+      # Database Configuration
+      - name: INSTALL_DB2
+        value: $(params.install_db2)
+      - name: AISERVICE_DB_JDBC_URL
+        value: $(params.aiservice_db_jdbc_url)
+      - name: AISERVICE_DB_USERNAME
+        value: $(params.aiservice_db_username)
+      - name: AISERVICE_DB_PASSWORD
+        value: $(params.aiservice_db_password)
+      - name: AISERVICE_DB_CA_CERT
+        value: $(params.aiservice_db_ca_cert)
+
+  steps:
+    - name: aiservice
+      command:
+        - /opt/app-root/src/run-role.sh
+        - aiservice
+      image: "quay.io/ibmmas/cli:latest"
+      imagePullPolicy: $(params.image_pull_policy)
+      workingDir: /workspace/configs
+
+    - name: aiservice-tenant
+      command:
+        - /opt/app-root/src/run-role.sh
+        - aiservice_tenant
+      image: "quay.io/ibmmas/cli:latest"
+      imagePullPolicy: $(params.image_pull_policy)
+      workingDir: /workspace/configs
+
+    # If configmap/approval-aiservice exists then set STATUS=pending and wait for it to be changed to "approved"
+    - name: app-cfg-post-verify
+      image: "quay.io/ibmmas/cli:latest"
+      imagePullPolicy: $(params.image_pull_policy)
+      command:
+        - /opt/app-root/src/wait-for-configmap.sh
+      env:
+        - name: NAMESPACE
+          value: $(context.taskRun.namespace)
+        - name: CONFIGMAP_NAME
+          value: approval-aiservice
+        - name: CONFIGMAP_INITIAL_VALUE
+          value: pending
+        - name: CONFIGMAP_TARGET_VALUE
+          value: approved
+        - name: DELAY
+          valueFrom:
+            configMapKeyRef:
+              name: approval-aiservice
+              key: DELAY
+              optional: true
+        - name: MAX_RETRIES
+          valueFrom:
+            configMapKeyRef:
+              name: approval-aiservice
+              key: MAX_RETRIES
+              optional: true
+        - name: IGNORE_FAILURE
+          valueFrom:
+            configMapKeyRef:
+              name: approval-aiservice
+              key: IGNORE_FAILURE
+              optional: true
+
+  workspaces:
+    - name: configs
+      optional: true
+    - name: aiservice
+      optional: true

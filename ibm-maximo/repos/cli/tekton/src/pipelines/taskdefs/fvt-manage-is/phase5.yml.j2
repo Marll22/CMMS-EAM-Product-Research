@@ -1,0 +1,59 @@
+# -----------------------------------------------------------------------------
+# PHASE 5
+# Some UI tests for Civil using cypress
+# -----------------------------------------------------------------------------
+
+# Cypress
+# -----------------------------------------------------------------------------
+# 
+- name: fvt-ibm-mas-manage-opmap
+  {{ lookup('template', 'taskdefs/fvt-manage/ui-cypress/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui-cypress/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: civil-ui-operationalmap
+  when:
+    - input: "civil"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-civil-api-defectdetection
+
+- name: fvt-ibm-mas-manage-defectdetection
+  {{ lookup('template', 'taskdefs/fvt-manage/ui-cypress/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui-cypress/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: civil-ui-defectdetection
+  when:
+    - input: "civil"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-civil-api-defectdetection
+
+- name: fvt-ibm-mas-manage-defects
+  {{ lookup('template', 'taskdefs/fvt-manage/ui-cypress/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui-cypress/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: civil-ui-defects
+  when:
+    - input: "civil"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-civil-api-defectdetection
+
+- name: fvt-ibm-mas-manage-strategylibrary
+  {{ lookup('template', 'taskdefs/fvt-manage/ui-cypress/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui-cypress/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: strategize-ui-library
+  when:
+    - input: "strategize"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-setup-is

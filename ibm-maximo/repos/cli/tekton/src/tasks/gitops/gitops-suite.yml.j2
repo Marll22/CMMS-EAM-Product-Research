@@ -1,0 +1,430 @@
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: gitops-suite
+spec:
+  params:
+    - name: dns_provider
+      type: string
+      default: cis
+    - name: cluster_name
+      type: string
+    - name: is_non_shared_cluster
+      type: string
+      default: "false"
+    - name: account
+      type: string
+    - name: secrets_path
+      type: string
+    - name: mas_instance_id
+      type: string
+    - name: mongo_provider
+      type: string
+      default: aws
+    - name: user_action
+      type: string
+      default: add
+    - name: git_branch
+      type: string
+    - name: github_org
+      type: string
+    - name: github_repo
+      type: string
+    - name: github_host
+      type: string
+    - name: sls_channel
+      type: string
+    - name: sls_install_plan
+      type: string
+      default: "Automatic"
+    - name: mas_channel
+      type: string
+    - name: mas_install_plan
+      type: string
+      default: "Automatic"
+    - name: mas_annotations
+      type: string
+      default: ''
+    - name: mas_image_tags
+      type: string
+      default: ''
+    - name: mas_labels
+      type: string
+      default: ''
+    - name: custom_labels
+      type: string
+      default: ''
+    - name: mas_domain
+      type: string
+    - name: mas_routing_mode
+      type: string
+      default: ""
+    - name: mas_use_service_mesh
+      type: string
+      default: ""
+    - name: mas_ingress_controller_name
+      type: string
+      default: ""
+    - name: avp_aws_secret_region
+      type: string
+    - name: icr_cp
+      type: string
+    - name: icr_cp_open
+      type: string
+    - name: mas_manual_cert_mgmt
+      type: string
+      default: "false"
+    - name: cluster_url
+      type: string
+      default: ""
+    - name: cert_manager_namespace
+      type: string
+      default: "cert-manager"
+
+    - name: cis_subdomain
+      type: string
+      default: ""
+    - name: cis_mas_domain
+      type: string
+      default: ""
+    - name: ocp_cluster_domain
+      type: string
+      default: ""
+    - name: mas_workspace_id
+      type: string
+    - name: cis_enhanced_security
+      type: string
+      default: "true"
+    - name: cis_proxy
+      type: string
+      default: "true"
+    - name: override_edge_certs
+      type: string
+      default: "true"
+    - name: cis_email
+      type: string
+      default: ""
+    - name: cis_crn
+      type: string
+      default: ""
+    - name: mas_config_dir
+      type: string
+    - name: cis_service_name
+      type: string
+      default: ""
+    - name: cis_waf
+      type: string
+      default: "true"
+    - name: update_dns_entries
+      type: string
+      default: "true"
+    - name: delete_wildcards
+      type: string
+      default: "true"
+    - name: mas_manual_certs_yaml
+      type: string
+      default: ""
+    - name: mas_pod_template_yaml
+      type: string
+      default: ""
+    - name: mas_sls_pod_template_yaml
+      type: string
+      default: ""
+    - name: mas_wipe_mongo_data
+      type: string
+      default: "false"
+    - name: mas_feature_usage
+      type: string
+      default: "true"
+    - name: mas_deployment_progression
+      type: string
+      default: "true"
+    - name: mas_usability_metrics
+      type: string
+      default: "true"
+    - name: suite_spec_additional_properties_yaml
+      type: string
+      default: ""
+    - name: suite_spec_settings_additional_properties_yaml
+      type: string
+      default: ""
+    - name: oidc
+      type: string
+    - name: allow_list
+      type: string
+      default: ""
+    - name: enhanced_dr
+      type: string
+      default: "false"
+    - name: additional_vpn
+      type: string
+      default: ""
+    - name: last_deployment_requester_email
+      type: string
+      default: ""
+    - name: additional_resources_instances
+      type: string
+      default: ""
+    - name: extensions
+      type: string
+      default: "false"
+    - name: application_configuration
+      type: string
+      default: "true"
+    - name: sls_service
+      type: string
+      default: ""
+    - name: argocluster_instance
+      type: string
+      default: ""
+    - name: application_admin_sa_name
+      type: string
+      default: ""
+    - name: application_admin_sa_namespace
+      type: string
+      default: ""
+    - name: production_database_access_type
+      type: string
+      default: ""
+    - name: fvt_gitops_enabled
+      type: string
+      default: "false"
+    - name: fvt_gitops_enabled_apps
+      type: string
+      default: ""
+    - name: fvt_gitops_image_repo
+      type: string
+      default: ""
+    - name: fvt_gitops_image_tag
+      type: string
+      default: ""
+  stepTemplate:
+    env:
+      - name: CLUSTER_URL
+        value: $(params.cluster_url)
+      - name: DNS_PROVIDER
+        value: $(params.dns_provider)
+      - name: CLUSTER_NAME
+        value: $(params.cluster_name)
+      - name: ACCOUNT
+        value: $(params.account)
+      - name: SECRET_PATH
+        value: $(params.secrets_path)
+      - name: MAS_INSTANCE_ID
+        value: $(params.mas_instance_id)
+      - name: MONGODB_PROVIDER
+        value: $(params.mongo_provider)
+      - name: USER_ACTION
+        value: $(params.user_action)
+      - name: GIT_BRANCH
+        value: $(params.git_branch)
+      - name: GITHUB_ORG
+        value: $(params.github_org)
+      - name: GITHUB_HOST
+        value: $(params.github_host)
+      - name: GITHUB_REPO
+        value: $(params.github_repo)
+      - name: SM_AWS_REGION
+        value: $(params.avp_aws_secret_region)
+      - name: MAS_DOMAIN
+        value: $(params.mas_domain)
+      - name: MAS_ROUTING_MODE
+        value: $(params.mas_routing_mode)
+      - name: MAS_USE_SERVICE_MESH
+        value: $(params.mas_use_service_mesh)
+      - name: MAS_INGRESS_CONTROLLER_NAME
+        value: $(params.mas_ingress_controller_name)
+      - name: ICR_CP
+        value: $(params.icr_cp)
+      - name: ICR_CP_OPEN
+        value: $(params.icr_cp_open)
+      - name: MAS_CHANNEL
+        value: $(params.mas_channel)
+      - name: MAS_INSTALL_PLAN
+        value: $(params.mas_install_plan)
+      - name: MAS_ANNOTATIONS
+        value: $(params.mas_annotations)
+      - name: MAS_IMAGE_TAGS
+        value: $(params.mas_image_tags)
+      - name: MAS_LABELS
+        value: $(params.mas_labels)
+      - name: CUSTOM_LABELS
+        value: $(params.custom_labels)
+      - name: SLS_CHANNEL
+        value: $(params.sls_channel)
+      - name: SLS_INSTALL_PLAN
+        value: $(params.sls_install_plan)
+      - name: MAS_MANUAL_CERT_MGMT
+        value: $(params.mas_manual_cert_mgmt)
+      - name: CERT_MANAGER_NAMESPACE
+        value: $(params.cert_manager_namespace)
+
+      # cis
+      - name: CIS_SUBDOMAIN
+        value: $(params.cis_subdomain)
+      - name: CIS_MAS_DOMAIN
+        value: $(params.cis_mas_domain)
+      - name: OCP_CLUSTER_DOMAIN
+        value: $(params.ocp_cluster_domain)
+      - name: MAS_WORKSPACE_ID
+        value: $(params.mas_workspace_id)
+      - name: CIS_ENHANCED_SECURITY
+        value: $(params.cis_enhanced_security)
+      - name: CIS_PROXY
+        value: $(params.cis_proxy)
+      - name: OVERRIDE_EDGE_CERTS
+        value: $(params.override_edge_certs)
+      - name: CIS_EMAIL
+        value: $(params.cis_email)
+      - name: CIS_CRN
+        value: $(params.cis_crn)
+      - name: MAS_CONFIG_DIR
+        value: $(params.mas_config_dir)
+      - name: CIS_SERVICE_NAME
+        value: $(params.cis_service_name)
+      - name: CIS_WAF
+        value: $(params.cis_waf)
+
+      - name: UPDATE_DNS_ENTRIES
+        value: $(params.update_dns_entries)
+      - name: DELETE_WILDCARDS
+        value: $(params.delete_wildcards)
+
+      - name: MAS_MANUAL_CERTS_YAML
+        value: $(params.mas_manual_certs_yaml)
+      - name: MAS_POD_TEMPLATE_YAML
+        value: $(params.mas_pod_template_yaml)
+      - name: MAS_SLS_POD_TEMPLATE_YAML
+        value: $(params.mas_sls_pod_template_yaml)
+      - name: MAS_WIPE_MONGO_DATA
+        value: $(params.mas_wipe_mongo_data)
+      - name: MAS_FEATURE_USAGE
+        value: $(params.mas_feature_usage)
+      - name: MAS_DEPLOYMENT_PROGRESSION
+        value: $(params.mas_deployment_progression)
+      - name: MAS_USABILITY_METRICS
+        value: $(params.mas_usability_metrics)
+      - name: SUITE_SPEC_ADDITIONAL_PROPERTIES_YAML
+        value: $(params.suite_spec_additional_properties_yaml)
+      - name: SUITE_SPEC_SETTINGS_ADDITIONAL_PROPERTIES_YAML
+        value: $(params.suite_spec_settings_additional_properties_yaml)
+
+      - name: OIDC_CONFIG
+        value: $(params.oidc)
+
+      - name: ALLOW_LIST
+        value: $(params.allow_list)
+      - name: ENHANCED_DR
+        value: $(params.enhanced_dr)
+      - name: ADDITIONAL_VPN
+        value: $(params.additional_vpn)
+      - name: LAST_DEPLOYMENT_REQUESTER_EMAIL
+        value: $(params.last_deployment_requester_email)
+      - name: ADDITIONAL_RESOURCES_INSTANCES
+        value: $(params.additional_resources_instances)
+      - name: IS_NON_SHARED_CLUSTER
+        value: $(params.is_non_shared_cluster)
+      - name: EXTENSIONS
+        value: $(params.extensions)
+      - name: APPLICATION_CONFIGURATION
+        value: $(params.application_configuration)
+      - name: STANDALONE_SLS_SERVICE
+        value: $(params.sls_service)
+      - name: ARGOCLUSTER_INSTANCE
+        value: $(params.argocluster_instance)
+      - name: APPLICATION_ADMIN_SERVICE_ACCOUNT_NAME
+        value: $(params.application_admin_sa_name)
+      - name: APPLICATION_ADMIN_SERVICE_ACCOUNT_NAMESPACE
+        value: $(params.application_admin_sa_namespace)
+      - name: PRODUCTION_DATABASE_ACCESS_TYPE
+        value: $(params.production_database_access_type)
+      - name: FVT_GITOPS_ENABLED
+        value: $(params.fvt_gitops_enabled)
+      - name: FVT_GITOPS_ENABLED_APPS
+        value: $(params.fvt_gitops_enabled_apps)
+      - name: FVT_GITOPS_IMAGE_REPO
+        value: $(params.fvt_gitops_image_repo)
+      - name: FVT_GITOPS_IMAGE_TAG
+        value: $(params.fvt_gitops_image_tag)
+
+    envFrom:
+      - configMapRef:
+          name: environment-properties
+          optional: true
+      - secretRef:
+          name: secure-properties
+  steps:
+    - args:
+      - |-
+
+        git config --global user.name "MAS Automation"
+        git config --global user.email "you@example.com"
+        git config --global user.password $GITHUB_PAT
+
+        echo "Image Tags ............................ ${MAS_IMAGE_TAGS}"
+        echo "Annotations ........................... ${MAS_ANNOTATIONS}"
+        echo "Labels ................................ ${MAS_LABELS}"
+        echo "Custom Labels ......................... ${CUSTOM_LABELS}"
+
+        # Parse MAS variables from json to dict
+
+        MAS_ANNOTATIONS=$(echo "${MAS_ANNOTATIONS}" | sed "s/'/\"/g")
+        export MAS_ANNOTATIONS=$(echo "${MAS_ANNOTATIONS}" | yq --output-format yaml)
+        echo " MAS_ANNOTATIONS = ${MAS_ANNOTATIONS}"
+
+        MAS_IMAGE_TAGS=$(echo "${MAS_IMAGE_TAGS}" | sed "s/'/\"/g")
+        export MAS_IMAGE_TAGS=$(echo "${MAS_IMAGE_TAGS}" | yq --output-format yaml)
+        echo " MAS_IMAGE_TAGS = ${MAS_IMAGE_TAGS}"
+
+        MAS_LABELS=$(echo "${MAS_LABELS}" | sed "s/'/\"/g")
+        export MAS_LABELS=$(echo "${MAS_LABELS}" | yq --output-format yaml)
+        echo " MAS_LABELS = ${MAS_LABELS}"
+
+        CUSTOM_LABELS=$(echo "${CUSTOM_LABELS}" | sed "s/'/\"/g")
+        export CUSTOM_LABELS=$(echo "${CUSTOM_LABELS}" | yq --output-format yaml)
+        echo " CUSTOM_LABELS = ${CUSTOM_LABELS}"
+
+        # Tekton interprets false (boolean) values as the string ""
+        # The gitops-suite function defaults the following flags to "true" when their value is ""
+        # We'll fix this here by setting these values to "false" explicitly before we call
+        # (these are all required parameters in the pipeline so we don't have to worry about
+        # any impliciations of changing their defaults in this task)
+        if [[ -z "${CIS_ENHANCED_SECURITY}" ]]; then
+          CIS_ENHANCED_SECURITY="false"
+        fi
+        if [[ -z "${OVERRIDE_EDGE_CERTS}" ]]; then
+          OVERRIDE_EDGE_CERTS="false"
+        fi
+        if [[ -z "${CIS_WAF}" ]]; then
+          CIS_WAF="false"
+        fi
+        if [[ -z "${UPDATE_DNS_ENTRIES}" ]]; then
+          UPDATE_DNS_ENTRIES="false"
+        fi
+        if [[ -z "${DELETE_WILDCARDS}" ]]; then
+          DELETE_WILDCARDS="false"
+        fi
+
+        sed -n -e 's/^.*api.fvtsaas.//p' | cut -d: -f1
+        mkdir -p /tmp/init-suite
+        mas gitops-suite -a $ACCOUNT -c $CLUSTER_NAME -m $MAS_INSTANCE_ID \
+        --secrets-path $SECRET_PATH \
+        --dir /tmp/init-suite \
+        --github-push \
+        --github-host $GITHUB_HOST \
+        --github-org  $GITHUB_ORG \
+        --github-repo $GITHUB_REPO \
+        --git-branch $GIT_BRANCH \
+        --mas-wipe-mongo-data "$MAS_WIPE_MONGO_DATA"
+
+        exit $?
+      command:
+        - /bin/sh
+        - -c
+      name: gitops-suite
+      imagePullPolicy: IfNotPresent
+      image: "quay.io/ibmmas/cli:latest"
+  workspaces:
+    - name: configs
+    - name: shared-gitops-configs

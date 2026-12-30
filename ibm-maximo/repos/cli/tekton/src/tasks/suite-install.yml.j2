@@ -1,0 +1,249 @@
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: mas-devops-suite-install
+spec:
+  params:
+    {{ lookup('template', task_src_dir ~ '/common/cli-params.yml.j2') | indent(4) }}
+
+    - name: mas_instance_id
+      type: string
+    - name: custom_labels
+      type: string
+      description: Optional MAS custom labels, comma separated list of key=value pairs
+      default: ""
+    - name: mas_channel
+      type: string
+    - name: mas_catalog_source
+      type: string
+      default: ""
+    - name: mas_add_channel
+      type: string
+    - name: mas_add_catalog
+      type: string
+      default: ""
+    - name: mas_enable_walkme
+      type: string
+      default: "True"
+
+    - name: mas_annotations
+      default: ''
+      type: string
+      description: Required to install  MAS with annotations (e.g. for saas)
+    - name: mas_domain
+      default: ''
+      type: string
+      description: Optional. If not provided the role will use the default cluster subdomain
+    - name: mas_cluster_issuer
+      default: ''
+      type: string
+      description: Optional. If not provided MAS will generate it's own self-signed cluster issuer when installed
+    - name: mas_manual_cert_mgmt
+      type: string
+      description: Optional boolean parameter that when set to True, indicates that manually created certificates will be used to certify MAS and application routes
+      default: ""
+    - name: mas_routing_mode
+      type: string
+      description: Optional string parameter, either path or subdomain, defines the network routing mode used for the suite.
+      default: ""
+    - name: mas_manual_route_mgmt
+      type: string
+      description: Optional string parameter, either true or false (defaults to false), defines whether the suite will disable automatic route creation, allowing manual definitiion of routes.
+      default: ""
+    - name: mas_ingress_controller_name
+      type: string
+      description: Name of the IngressController to use for path-based routing
+      default: ""
+    - name: mas_trust_default_cas
+      type: string
+      description: Optional boolean parameter that when set to False, disables the normal trust of well known public certificate authorities
+      default: ""
+    - name: enable_ipv6
+      type: string
+      description: Optional boolean parameter that when set to True, enables dual stack for IPv6 testing in internal fyre clusters at RTP site
+      default: "False"
+    # Enable optional integration with ECK logstash
+    - name: eck_enable_logstash
+      type: string
+      default: ""
+    # Optionally configure the superuser account
+    - name: mas_superuser_username
+      type: string
+      default: ""
+    - name: mas_superuser_password
+      type: string
+      default: ""
+
+    - name: mas_icr_cp
+      type: string
+      default: ""
+    - name: mas_icr_cpopen
+      type: string
+      default: ""
+
+    - name: mas_feature_usage
+      type: string
+      description: Flag to control feature adoption metrics used to understand feature usage and improve the product
+      default: "True"
+    - name: mas_usability_metrics
+      type: string
+      description: Flag to control user interface interaction metrics to improve usability
+      default: "True"
+    - name: mas_deployment_progression
+      type: string
+      description: Flag to control metrics used to understand progression of tasks and workflows within the product
+      default: "True"
+    - name: mas_issuer_kind
+      type: string
+      description: Certificate issuer kind for MAS Suite CR (Issuer or ClusterIssuer)
+      default: ""
+
+    # Special characters configuration
+    - name: mas_special_characters
+      type: string
+      default: ''
+    # SSO Configuration
+    - name: idle_timeout
+      type: string
+      default: ''
+    - name: idp_session_timeout
+      type: string
+      default: ''
+    - name: access_token_timeout
+      type: string
+      default: ''
+    - name: refresh_token_timeout
+      type: string
+      default: ''
+    - name: default_idp
+      type: string
+      default: ''
+    - name: seamless_login
+      type: string
+      default: ''
+    - name: sso_cookie_name
+      type: string
+      default: ''
+    - name: allow_default_sso_cookie_name
+      type: string
+      default: ''
+    - name: use_only_custom_cookie_name
+      type: string
+      default: ''
+    - name: disable_ldap_cookie
+      type: string
+      default: ''
+    - name: allow_custom_cache_key
+      type: string
+      default: ''
+  stepTemplate:
+    env:
+      {{ lookup('template', task_src_dir ~ '/common/cli-env.yml.j2') | indent(6) }}
+
+      # General
+      - name: MAS_CHANNEL
+        value: $(params.mas_channel)
+      - name: MAS_CATALOG_SOURCE
+        value: $(params.mas_catalog_source)
+
+      - name: MAS_CONFIG_DIR
+        value: /workspace/configs
+      - name: MAS_INSTANCE_ID
+        value: $(params.mas_instance_id)
+      - name: CUSTOM_LABELS
+        value: $(params.custom_labels)
+
+      - name: MAS_ADD_CATALOG
+        value: $(params.mas_add_catalog)
+      - name: MAS_ENABLE_WALKME
+        value: $(params.mas_enable_walkme)
+      - name: MAS_ADD_CHANNEL
+        value: $(params.mas_add_channel)
+
+      - name: MAS_ANNOTATIONS
+        value: $(params.mas_annotations)
+      - name: MAS_DOMAIN
+        value: $(params.mas_domain)
+      - name: MAS_CLUSTER_ISSUER
+        value: $(params.mas_cluster_issuer)
+      - name: MAS_ROUTING_MODE
+        value: $(params.mas_routing_mode)
+      - name: MAS_INGRESS_CONTROLLER_NAME
+        value: $(params.mas_ingress_controller_name)
+      - name: MAS_USE_SERVICE_MESH
+        value: $(params.mas_use_service_mesh)
+      - name: MAS_MANUAL_ROUTE_MGMT
+        value: $(params.mas_manual_route_mgmt)
+      - name: MAS_MANUAL_CERT_MGMT
+        value: $(params.mas_manual_cert_mgmt)
+      - name: MAS_TRUST_DEFAULT_CAS
+        value: $(params.mas_trust_default_cas)
+      - name: OCP_ENABLE_IPV6
+        value: $(params.enable_ipv6)
+      # Enable optional integration with ECK logstash
+      - name: ECK_ENABLE_LOGSTASH
+        value: $(params.eck_enable_logstash)
+      # Optionally configure the superuser account
+      - name: MAS_SUPERUSER_USERNAME
+        value: $(params.mas_superuser_username)
+      - name: MAS_SUPERUSER_PASSWORD
+        value: $(params.mas_superuser_password)
+
+      - name: MAS_ICR_CP
+        value: $(params.mas_icr_cp)
+      - name: MAS_ICR_CPOPEN
+        value: $(params.mas_icr_cpopen)
+
+      - name: MAS_FEATURE_USAGE
+        value: $(params.mas_feature_usage)
+      - name: MAS_USABILITY_METRICS
+        value: $(params.mas_usability_metrics)
+      - name: MAS_DEPLOYMENT_PROGRESSION
+        value: $(params.mas_deployment_progression)
+      - name: MAS_ISSUER_KIND
+        value: $(params.mas_issuer_kind)
+
+      - name: MAS_POD_TEMPLATES_DIR
+        value: /workspace/pod-templates
+
+      - name: IDLE_TIMEOUT
+        value: $(params.idle_timeout)
+      - name: IDP_SESSION_TIMEOUT
+        value: $(params.idp_session_timeout)
+      - name: ACCESS_TOKEN_TIMEOUT
+        value: $(params.access_token_timeout)
+      - name: REFRESH_TOKEN_TIMEOUT
+        value: $(params.refresh_token_timeout)
+      - name: DEFAULT_IDP
+        value: $(params.default_idp)
+      - name: SEAMLESS_LOGIN
+        value: $(params.seamless_login)
+      - name: MAS_SPECIAL_CHARACTERS
+        value: $(params.mas_special_characters)
+      - name: SSO_COOKIE_NAME
+        value: $(params.sso_cookie_name)
+      - name: ALLOW_DEFAULT_SSO_COOKIE_NAME
+        value: $(params.allow_default_sso_cookie_name)
+      - name: USE_ONLY_CUSTOM_COOKIE_NAME
+        value: $(params.use_only_custom_cookie_name)
+      - name: DISABLE_LDAP_COOKIE
+        value: $(params.disable_ldap_cookie)
+      - name: ALLOW_CUSTOM_CACHE_KEY
+        value: $(params.allow_custom_cache_key)
+
+
+  steps:
+    - name: suite-install
+      command:
+        - /opt/app-root/src/run-role.sh
+        - suite_install
+      image: "quay.io/ibmmas/cli:latest"
+      imagePullPolicy: $(params.image_pull_policy)
+      workingDir: /workspace/configs
+
+  workspaces:
+    - name: configs
+    - name: additional-configs
+    - name: pod-templates
+      optional: true

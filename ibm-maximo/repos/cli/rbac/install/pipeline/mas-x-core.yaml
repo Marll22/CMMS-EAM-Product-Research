@@ -1,0 +1,110 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mas:{{ mas_instance_id }}:install-pipeline:mas-core
+  namespace: mas-{{ mas_instance_id }}-core
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mas:{{mas_instance_id}}:install-pipeline:mas-core
+subjects:
+  - kind: ServiceAccount
+    name: mas-{{ mas_instance_id }}-install-pipeline
+    namespace: mas-{{ mas_instance_id }}-pipelines
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mas:{{mas_instance_id}}:install-pipeline:mas-core
+  namespace: mas-{{mas_instance_id}}-core
+rules:
+  - apiGroups:
+      - operators.coreos.com
+    resources:
+      - installplans
+      - operatorgroups
+      - subscriptions
+    verbs:
+      - get
+      - list
+      - create
+      - patch
+
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+      - secrets
+    verbs:
+      - get
+      - create
+      - patch
+
+  - apiGroups:
+      - core.mas.ibm.com
+    resources:
+      - suites
+      - workspaces
+    verbs:
+      - get
+      - list
+      - create
+      - patch
+      - watch
+
+  - apiGroups:
+      - config.mas.ibm.com
+    resources:
+      - jdbccfgs
+      - mongocfgs
+      - kafkacfgs
+      - slscfgs
+      - bascfgs
+      - idpcfgs
+      - smtpcfgs
+      - aicfgs
+      - appcfgs
+      - customizationarchivecfgs
+      - mcpicfgs
+      - objectstoragecfgs
+      - pushnotificationcfgs
+      - scimcfgs
+      - watsonstudiocfgs
+    verbs:
+      - get
+      - list
+      - create
+      - patch
+      - watch
+
+  - apiGroups:
+      - cert-manager.io
+    resources:
+      - issuers
+      - certificates
+    verbs:
+      - get
+      - list
+      - create
+      - patch
+      - watch
+
+  - apiGroups:
+      - route.openshift.io
+    resources:
+      - routes
+    verbs:
+      - get
+      - list
+
+  # --use-service-mesh: suite_install applies the allow-all-egress NetworkPolicy in the core namespace
+  - apiGroups:
+      - networking.k8s.io
+    resources:
+      - networkpolicies
+    verbs:
+      - get
+      - create
+      - patch
+

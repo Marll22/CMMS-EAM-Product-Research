@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+
+function gitops_deprovision_aiservice_tenant_help() {
+  [[ -n "$1" ]] && echo_warning "$1"
+  reset_colors
+  cat << EOM
+Usage:
+  mas gitops-aiservice-tenant-deprovision [options]
+Where ${COLOR_YELLOW}specified${TEXT_RESET} each option may also be defined by setting the appropriate environment variable.
+When no options are specified on the command line, interactive-mode will be enabled by default.
+
+Basic Configuration:
+  -d, --dir ${COLOR_YELLOW}GITOPS_WORKING_DIR${TEXT_RESET}                                                  Directory for GitOps repository
+  -a, --account-id ${COLOR_YELLOW}ACCOUNT_ID${TEXT_RESET}                                                   Account name that the cluster belongs to
+  -c, --cluster-id ${COLOR_YELLOW}CLUSTER_ID${TEXT_RESET}                                                   Cluster ID
+
+
+Secrets Manager:
+      --secrets-path ${COLOR_YELLOW}SECRETS_PATH${TEXT_RESET}                                              Secrets Manager path
+      --secrets-key-seperator ${COLOR_YELLOW}SECRETS_KEY_SEPERATOR${TEXT_RESET}  
+
+
+ibm_aiservice_tenant(required):
+      --aiservice-instance-id ${COLOR_YELLOW}AISERVICE_INSTANCE_ID${TEXT_RESET}                               The aiservice instance ID used by AI Service
+      --tenant-id ${COLOR_YELLOW}TENANT_ID${TEXT_RESET}                                                     The tenant ID for the AI Service instance
+      --sm-aws-secret-region ${TEXT_RESET}SM_AWS_REGION${TEXT_RESET}                                         AWS Region
+      --sm-aws-access-key ${TEXT_RESET}SM_AWS_ACCESS_KEY${TEXT_RESET}                                        AWS Access key ID
+      --sm-aws-secret-key ${TEXT_RESET}SM_AWS_SECRET_ACCESS_KEY${TEXT_RESET}                                 AWS Secreat Access key ID
+      --delete-secrets ${COLOR_YELLOW}DELETE_SECRETS${TEXT_RESET}                                             Delete the tenant's secrets from Secrets Manager once Instana reports no pods left in the tenant namespace (default: false)
+
+Secrets deletion:
+  --delete-secrets true relies on Instana: INSTANA_URL and INSTANA_TOKEN must be set, as the secrets are only purged once
+  Instana reports no pods left in the tenant namespace. If it cannot confirm this, the secrets are preserved and the command fails.
+  --delete-secrets true is only valid when auto_delete is true for the tenant (in its ibm-aiservice-tenant.yaml), otherwise
+  the secrets would be deleted while the application still exists in ArgoCD and would no longer render. If auto_delete is
+  false, nothing is deleted and the command fails.
+
+Automatic GitHub Push (Optional):
+  -P, --github-push ${COLOR_YELLOW}GITHUB_PUSH${TEXT_RESET}                                                  Enable automatic push to GitHub
+  -H, --github-host ${COLOR_YELLOW}GITHUB_HOST${TEXT_RESET}                                                  GitHub Hostname for your GitOps repository
+  -O, --github-org ${COLOR_YELLOW}GITHUB_ORG${TEXT_RESET}                                                    Github org for your GitOps repository
+  -R, --github-repo ${COLOR_YELLOW}GITHUB_REPO${TEXT_RESET}                                                  Github repo for your GitOps repository
+  -S, --github-ssh ${COLOR_YELLOW}GIT_SSH${TEXT_RESET}                                                       Git ssh key path
+  -B, --git-branch ${COLOR_YELLOW}GIT_BRANCH${TEXT_RESET}                                                    Git branch to commit to of your GitOps repository
+  -M, --git-commit-msg ${COLOR_YELLOW}GIT_COMMIT_MSG${TEXT_RESET}                                            Git commit message to use when committing to of your GitOps repository
+
+Other Commands:
+  -h, --help                                      Show this help message
+EOM
+  [[ -n "$1" ]] && exit 1 || exit 0
+}
+
+function gitops_deprovision_aiservice_tenant_noninteractive() {
+  GITOPS_WORKING_DIR=$PWD/working-dir
+  SECRETS_KEY_SEPERATOR="/"
+  GIT_COMMIT_MSG="gitops-aiservice-tenant-deprovision commit"
+
+  # adding default values 
+  export REGION_ID=${REGION_ID:-${SM_AWS_REGION}}
+  export DELETE_SECRETS=${DELETE_SECRETS:-"false"}
+
+  while [[ $# -gt 0 ]]
+  do
+    key="$1"
+    shift
+    case $key in
+      # GitOps Configuration
+      -d|--dir)
+        export GITOPS_WORKING_DIR=$1 && shift
+        ;;
+      -a|--account-id)
+        export ACCOUNT_ID=$1 && shift
+        ;;
+      -c|--cluster-id)
+        export CLUSTER_ID=$1 && shift
+        ;;
+      --aiservice-instance-id)
+        export AISERVICE_INSTANCE_ID=$1 && shift
+        ;;
+      --secrets-key-seperator)
+        export SECRETS_KEY_SEPERATOR=$1 && shift
+        ;;
+      # AWS Secrets Manager Configuration
+      --sm-aws-secret-region)
+        export SM_AWS_REGION=$1
+        export REGION_ID=$1
+        shift
+        ;;
+      --sm-aws-access-key)
+        export SM_AWS_ACCESS_KEY_ID=$1 && shift
+        ;;
+      --sm-aws-secret-key)
+        export SM_AWS_SECRET_ACCESS_KEY=$1 && shift
+        ;;
+      --secrets-path)
+        export SECRETS_PATH=$1 && shift
+        ;;  
+      --tenant-id)
+        export TENANT_ID=$1 && shift
+        ;;
+
+        --delete-secrets)
+        export DELETE_SECRETS=$1 && shift
+        ;;
+
+      # Automatic GitHub Push
+      -P|--github-push)
+        export GITHUB_PUSH=true
+        ;;
+      -H|--github-host)
+        export GITHUB_HOST=$1 && shift
+        ;;
+      -O|--github-org)
+        export GITHUB_ORG=$1 && shift
+        ;;
+      -R|--github-repo)
+        export GITHUB_REPO=$1 && shift
+        ;;
+      -B|--git-branch)
+        export GIT_BRANCH=$1 && shift
+        ;;
+      -M|--git-commit-msg)
+        export GIT_COMMIT_MSG=$1 && shift
+        ;;
+
+      # Other Commands
+      -h|--help)
+        gitops_deprovision_aiservice_tenant_help
+        ;;
+      *)
+        # unknown option
+        echo -e "${COLOR_RED}Usage Error: Unsupported option \"${key}\"${COLOR_RESET}\n"
+        gitops_deprovision_aiservice_tenant_help  "Usage Error: Unsupported option \"${key}\" "
+        exit 1
+        ;;
+      esac
+  done
+
+  # An empty value (e.g. --delete-secrets "" from an unset pipeline param) must behave like the default
+  export DELETE_SECRETS=${DELETE_SECRETS:-"false"}
+
+  [[ -z "$GITOPS_WORKING_DIR" ]] && gitops_deprovision_aiservice_tenant_help "GITOPS_WORKING_DIR is not set"
+  [[ -z "$ACCOUNT_ID" ]] && gitops_deprovision_aiservice_tenant_help "ACCOUNT_ID is not set"
+  [[ -z "$CLUSTER_ID" ]] && gitops_deprovision_aiservice_tenant_help "CLUSTER_ID is not set"
+  [[ -z "$REGION_ID" && -z "$SM_AWS_REGION" ]] && gitops_deprovision_aiservice_tenant_help "REGION_ID or SM_AWS_REGION is not set"
+
+  if [[ "$GITHUB_PUSH" == "true" ]]; then
+    [[ -z "$GITHUB_HOST" ]] && gitops_deprovision_aiservice_tenant_help "GITHUB_HOST is not set"
+    [[ -z "$GITHUB_ORG" ]] && gitops_deprovision_aiservice_tenant_help "GITHUB_ORG is not set"
+    [[ -z "$GITHUB_REPO" ]] && gitops_deprovision_aiservice_tenant_help "GITHUB_REPO is not set"
+    [[ -z "$GIT_BRANCH" ]] && gitops_deprovision_aiservice_tenant_help "GIT_BRANCH is not set"
+  fi
+
+  # add validation below like above  for those variable which have the value needed for further execution
+  # -- aiservice
+  [[ -z "$AISERVICE_INSTANCE_ID" ]] && gitops_deprovision_aiservice_tenant_help "AISERVICE_INSTANCE_ID is not set. Please specify the AI Service instance ID using --aiservice_instance_id."
+  [[ -z "$TENANT_ID" ]] && gitops_deprovision_aiservice_tenant_help "TENANT_ID is not set. Please provide the tenant ID using --tenant-id."
+
+ }
+
+function gitops_deprovision_aiservice_tenant() {
+  # Take the first parameter off (it will be create-gitops)
+  shift
+  if [[ $# -gt 0 ]]; then
+    gitops_deprovision_aiservice_tenant_noninteractive "$@"
+  else
+    echo "Not supported yet"
+    exit 1
+    gitops_deprovision_aiservice_tenant_interactive
+  fi
+
+  # catch errors
+  set -o pipefail
+  trap 'echo "[ERROR] Error occurred at $BASH_SOURCE, line $LINENO, exited with $?"; exit 1' ERR
+
+  # rm -rf $GITOPS_WORKING_DIR
+  mkdir -p ${GITOPS_WORKING_DIR}
+  GITOPS_CLUSTER_DIR=${GITOPS_WORKING_DIR}/${GITHUB_REPO}/${ACCOUNT_ID}/${CLUSTER_ID}/${AISERVICE_INSTANCE_ID}/${TENANT_ID}
+
+
+  echo
+  reset_colors
+  echo_h2 "Review Settings"
+
+  echo "${TEXT_DIM}"
+  echo_h2 "Target" "    "
+  echo_reset_dim "Account ID ..................... ${COLOR_MAGENTA}${ACCOUNT_ID}"
+  echo_reset_dim "Region ID ...................... ${COLOR_MAGENTA}${REGION_ID}"
+  echo_reset_dim "Cluster ID ..................... ${COLOR_MAGENTA}${CLUSTER_ID}"
+  echo_reset_dim "Cluster Config Directory ....... ${COLOR_MAGENTA}${GITOPS_CLUSTER_DIR}"
+  reset_colors
+
+  echo "${TEXT_DIM}"
+  echo_h2 "AWS Secrets Manager" "    "
+  echo_reset_dim "Region ......................... ${COLOR_MAGENTA}${SM_AWS_REGION}"
+  echo_reset_dim "Secret Key ..................... ${COLOR_MAGENTA}${SM_AWS_ACCESS_KEY_ID:0:4}<snip>"
+  echo_reset_dim "Access Key ..................... ${COLOR_MAGENTA}${SM_AWS_SECRET_ACCESS_KEY:0:4}<snip>"
+  echo_reset_dim "Secrets Path ................... ${COLOR_MAGENTA}${SECRETS_PATH}"
+  reset_colors
+
+  echo "${TEXT_DIM}"
+  if [[ "$GITHUB_PUSH" == "true" ]]; then
+    echo_h2 "GitOps Target" "    "
+    echo_reset_dim "Automatic Push ............................. ${COLOR_GREEN}Enabled"
+    echo_reset_dim "Working Directory .......................... ${COLOR_MAGENTA}${GITOPS_WORKING_DIR}"
+    echo_reset_dim "Host ....................................... ${COLOR_MAGENTA}${GITHUB_HOST}"
+    echo_reset_dim "Organization ............................... ${COLOR_MAGENTA}${GITHUB_ORG}"
+    echo_reset_dim "Repository ................................. ${COLOR_MAGENTA}${GITHUB_REPO}"
+    echo_reset_dim "Branch ..................................... ${COLOR_MAGENTA}${GIT_BRANCH}"
+  else
+    echo_h2 "GitOps Target" "    "
+    echo_reset_dim "Automatic Push ............................. ${COLOR_RED}Disabled"
+    echo_reset_dim "Working Directory .......................... ${COLOR_MAGENTA}${GITOPS_WORKING_DIR}"
+  fi
+  reset_colors
+
+  # echo all the variables of gitops envs
+
+  # -- aiservice
+  
+  echo_reset_dim "AI Service Instance ID ................. ${COLOR_MAGENTA}${AISERVICE_INSTANCE_ID}"
+  echo_reset_dim "Tenant ID .............................. ${COLOR_MAGENTA}${TENANT_ID}"
+  echo_reset_dim "Delete Secrets ......................... ${COLOR_MAGENTA}${DELETE_SECRETS}" 
+  
+  # Step 1: Remove tenant manifest configuration files and push to GitOps repo
+  # NOTE: AWS Secrets are intentionally NOT deleted here to ensure ArgoCD Vault Plugin (AVP)
+  # renders cleanly during the ArgoCD teardown and tenant operator finalizer execution.
+
+    if [ -z $GIT_SSH ]; then
+      export GIT_SSH=false
+    fi
+
+    #Clone github target repo
+    #---------------------------------------------------------------------------
+    if [ "$GITHUB_PUSH" == "true" ]; then
+     echo
+      echo_h2 "Cloning GitHub repo $GITHUB_ORG $GITHUB_REPO"
+      clone_target_git_repo $GITHUB_HOST $GITHUB_ORG $GITHUB_REPO $GIT_BRANCH $GITOPS_WORKING_DIR $GIT_SSH
+    fi
+
+
+    # Validation: secrets may only be deleted when ArgoCD prunes the tenant (auto_delete: true). Otherwise the secrets
+    # would be removed while the application still exists in ArgoCD, which would then fail to render. Stop before deleting anything.
+    if [[ "$DELETE_SECRETS" == "true" ]]; then
+      TENANT_CONFIG_FILE=${GITOPS_CLUSTER_DIR}/ibm-aiservice-tenant.yaml
+      if [[ ! -f "$TENANT_CONFIG_FILE" ]] || ! grep -Eiq "^[[:space:]]+auto_delete:[[:space:]]*\"?true\"?[[:space:]]*$" "$TENANT_CONFIG_FILE"; then
+        echo "ERROR: delete-secrets is true but auto_delete is not true for tenant ${TENANT_ID} (${TENANT_CONFIG_FILE})."
+        echo "Set auto_delete: true for the tenant, or run with --delete-secrets false. Nothing was deleted."
+        exit 1
+      fi
+    fi
+
+    # Generate ArgoApps
+    # ---------------------------------------------------------------------------
+    echo
+    echo_h2 "Deleting application configuration files"
+    echo "- Deleting aiservice tenant manifests for ${TENANT_ID}"
+   
+    rm -rf ${GITOPS_CLUSTER_DIR}/ibm-aiservice-tenant-base.yaml
+    rm -rf ${GITOPS_CLUSTER_DIR}/ibm-aiservice-tenant.yaml
+    rm -rf ${GITOPS_CLUSTER_DIR}
+
+    if [ "$GITHUB_PUSH" == "true" ]; then
+      echo
+      echo_h2 "Commit and push changes to GitHub repo $GITHUB_ORG $GITHUB_REPO"
+      save_to_target_git_repo $GITHUB_HOST $GITHUB_ORG $GITHUB_REPO $GIT_BRANCH "${GITOPS_WORKING_DIR}/${GITHUB_REPO}" "${GIT_COMMIT_MSG}"
+      remove_git_repo_clone $GITOPS_WORKING_DIR/$GITHUB_REPO
+    fi
+
+    # Step 2: Delete Secrets only if explicitly enabled (e.g. called in post-cleanup step)
+    if [[ "$DELETE_SECRETS" == "true" ]]; then
+      # Only purge once Instana reports no pods left in the tenant namespace (totalHits == 0). The namespace object itself is not checked.
+      # The script exits non-zero on timeout/errors, which aborts here and leaves the secrets intact.
+      echo
+      echo_h2 "Verifying no pods remain in the tenant namespace via Instana for ${TENANT_ID}"
+      CLUSTER_NAME=${CLUSTER_ID} python3 /opt/app-root/src/gitops-aiservice-verify-deprovision-tenant.py || {
+        echo "Could not verify that no pods remain in the tenant namespace, secrets are preserved in AWS Secrets Manager"
+        exit 1
+      }
+
+      echo
+      echo_h2 "Purging Secrets from AWS Secrets Manager for ${TENANT_ID}"
+      AVP_TYPE=aws
+      sm_login
+
+      TENANT_SECRETS=($(sm_list_tenant_secrets ${ACCOUNT_ID} ${CLUSTER_ID} ${AISERVICE_INSTANCE_ID} ${TENANT_ID}))
+      PATTERN='^[^\/]+\/[^\/]+\/[^\/]+\/'${TENANT_ID}'(\/.*)?$'
+      echo "Matching pattern: $PATTERN"
+      for SECRET_NAME in "${TENANT_SECRETS[@]}"; do
+        if [[ "$SECRET_NAME" =~ $PATTERN ]]; then
+          echo "Deleting ${SECRET_NAME} from Secrets Manager"
+          sm_delete_secret $SECRET_NAME
+        fi
+      done
+
+      # The tenant PostSync job (08-aiservice-postsyncjob.yaml) stores the tenant API key in a secret named after
+      # the tenant namespace: <account>/<cluster>/<instance>/<tenantNamespace>. It is not under <tenant_id>/, so
+      # the pattern above does not match it and it is deleted by its exact name here.
+      NAMESPACE_SECRET="${ACCOUNT_ID}${DELIMIITER}${CLUSTER_ID}${DELIMIITER}${AISERVICE_INSTANCE_ID}${DELIMIITER}aiservice-${AISERVICE_INSTANCE_ID}-${TENANT_ID}"
+      echo "Deleting ${NAMESPACE_SECRET} from Secrets Manager"
+      sm_delete_secret "${NAMESPACE_SECRET}"
+    else
+      echo
+      echo_h2 "Preserving Secrets in AWS Secrets Manager (DELETE_SECRETS=${DELETE_SECRETS})"
+    fi
+}

@@ -1,0 +1,207 @@
+# -------------------------------------------------------------
+# PHASE 3
+# - fvt-manage-base-ui-classification (selenium)
+# - fvt-manage-base-ui-helplinks (selenium)
+# - fvt-manage-base-ui-wo-basic (selenium)
+# - fvt-manage-base-ui-requestreport-pages (selenium)
+# - fvt-manage-base-api-scheduler-qualification (pytest)
+# - fvt-manage-base-api-scheduler-planning (pytest)
+# - fvt-manage-base-api-scheduler-dispatching (pytest)
+# - fvt-manage-base-api-scheduler-scheduling (pytest)
+# - fvt-manage-base-api-scheduler-maxadmin (pytest)
+# -------------------------------------------------------------
+
+# Manage FVT Classification
+- name: fvt-manage-base-ui-classification
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite_prefix
+      value: base-ui
+    - name: fvt_test_suite
+      value: classification
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage FVT Help Links
+- name: fvt-manage-base-ui-helplinks
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite_prefix
+      value: base-ui
+    - name: fvt_test_suite
+      value: helplinks
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage FVT Work Order Basic Scenario
+- name: fvt-manage-base-ui-wo-basic
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite_prefix
+      value: base-ui
+    - name: fvt_test_suite
+      value: wo-basic
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage FVT Generate Request Pages for Reports
+- name: fvt-manage-base-ui-requestreport-pages
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite_prefix
+      value: base-ui
+    - name: fvt_test_suite
+      value: requestreport-pages
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage FVT Application Designer Copy Paste Feature
+- name: fvt-manage-base-ui-application-designer-ccp
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/taskref.yml.j2') | indent(2) }}
+  {{ lookup('template', 'taskdefs/fvt-manage/ui/when.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', 'taskdefs/fvt-manage/ui/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite_prefix
+      value: base-ui
+    - name: fvt_test_suite
+      value: application-designer-ccp
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage Scheduler FVT - Qualification
+- name: fvt-manage-base-api-scheduler-qualification
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-qualification
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage Scheduler FVT - Regression of DTs (APARs)
+- name: fvt-manage-base-api-scheduler-apars
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-apars
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage Scheduler FVT - Planning Dashboard
+- name: fvt-manage-base-api-scheduler-planning
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-planning
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage Scheduler FVT - Dispatching Dashboard
+- name: fvt-manage-base-api-scheduler-dispatching
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-dispatching
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage Scheduler FVT - Scheduling Dashboard
+- name: fvt-manage-base-api-scheduler-scheduling
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-scheduling
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif
+
+# Manage Scheduler FVT - Value Metrics SKDProject and SKDProjectDashboard
+- name: fvt-manage-base-api-scheduler-valuemetric
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-valuemetric
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-scheduler-scheduling
+    - fvt-manage-base-api-scheduler-dispatching
+
+# Manage Scheduler FVT - MAXADMIN Delete schedules
+- name: fvt-manage-base-api-scheduler-maxadmin
+  {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/taskref.yml.j2') | indent(2) }}
+  params:
+    {{ lookup('template', pipeline_src_dir ~ '/taskdefs/fvt-manage/api/params.yml.j2') | indent(4) }}
+    - name: fvt_test_suite
+      value: base-api-scheduler-maxadmin
+  when:
+    - input: "base"
+      operator: in
+      values: ["$(tasks.fvt-component.results.component_names[*])"]
+  runAfter:
+    - fvt-manage-base-api-system
+    - fvt-manage-base-api-mif

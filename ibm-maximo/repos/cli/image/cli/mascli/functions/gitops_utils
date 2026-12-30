@@ -1,0 +1,3441 @@
+#!/usr/bin/env bash
+
+AVP_TYPE="aws"  # I haven't added support for IBM
+DELIMIITER="/"
+
+function logts() {
+  echo "[$(date '+%Y-%m-%d %H:%M:%S.%3N')]"
+}
+
+# =============================================================================
+# Redis Configuration and Connection Functions
+# =============================================================================
+
+# Redis connection configuration
+# These can be overridden via environment variables
+REDIS_HOST="${REDIS_HOST:-localhost}"
+REDIS_PORT="${REDIS_PORT:-6379}"
+REDIS_USERNAME="${REDIS_USERNAME:-}" #pragma: allowlist secret
+REDIS_PASSWORD="${REDIS_PASSWORD:-}" #pragma: allowlist secret
+REDIS_TLS="${REDIS_TLS:-false}"
+REDIS_DB="${REDIS_DB:-0}"
+REDIS_TLS_CA_CERT_B64="${REDIS_TLS_CA_CERT_B64:-}" #pragma: allowlist secret
+
+# Lock configuration
+GITOPS_LOCK_TTL="${GITOPS_LOCK_TTL:-300}"           # 5 minutes default
+GITOPS_LOCK_RETRY_MAX="${GITOPS_LOCK_RETRY_MAX:-100}"
+GITOPS_LOCK_RETRY_DELAY="${GITOPS_LOCK_RETRY_DELAY:-20}"
+GITOPS_USE_REDIS_LOCKING="${GITOPS_USE_REDIS_LOCKING:-false}"
+
+# Setup Redis TLS certificate from base64 if provided
+function setup_redis_tls_cert() {
+  if [[ -n "${REDIS_TLS_CA_CERT_B64}" && "${REDIS_TLS}" == "true" ]]; then
+    local cert_dir="/tmp/redis-certs"
+    mkdir -p "${cert_dir}"
+    export REDIS_TLS_CA_CERT="${cert_dir}/ca-cert.pem"
+    echo "${REDIS_TLS_CA_CERT_B64}" | base64 -d > "${REDIS_TLS_CA_CERT}"
+    echo "$(logts) Redis TLS certificate decoded to ${REDIS_TLS_CA_CERT}" >&2
+  fi
+}
+
+# Build redis-cli command with authentication and TLS if needed
+function redis_cli_cmd() {
+  # Setup TLS cert if needed
+  setup_redis_tls_cert
+  
+  local cmd="redis-cli -h ${REDIS_HOST} -p ${REDIS_PORT} -n ${REDIS_DB}"
+  
+  # Add username if provided (Redis 6+)
+  if [[ -n "${REDIS_USERNAME}" ]]; then
+    cmd="${cmd} --user ${REDIS_USERNAME}"
+  fi
+  
+  # Set password via environment variable to avoid command-line warning
+  # This is more secure than using -a flag as it doesn't expose password in process list
+  if [[ -n "${REDIS_PASSWORD}" ]]; then
+    export REDISCLI_AUTH="${REDIS_PASSWORD}"
+  fi
+  
+  # Add TLS options if enabled
+  if [[ "${REDIS_TLS}" == "true" ]]; then
+    cmd="${cmd} --tls"
+    if [[ -n "${REDIS_TLS_CA_CERT}" ]]; then
+      cmd="${cmd} --cacert ${REDIS_TLS_CA_CERT}"
+    fi
+  fi
+  
+  echo "${cmd}"
+}
+
+# Check if Redis is available and accessible
+function redis_available() {
+  # First check if redis-cli is installed
+  if ! command -v redis-cli &> /dev/null; then
+    echo "$(logts) redis-cli command not found in PATH"
+    echo "$(logts) Redis is not available"
+    return 1
+  fi
+  
+  # Set REDISCLI_AUTH in current shell before calling redis_cli_cmd
+  if [[ -n "${REDIS_PASSWORD}" ]]; then
+    export REDISCLI_AUTH="${REDIS_PASSWORD}"
+  fi
+  
+  local redis_cmd=$(redis_cli_cmd)
+  
+  # Display command (password is now set via REDISCLI_AUTH env var, not in command)
+  echo "$(logts) Checking Redis availability: ${redis_cmd} PING"
+  
+  # Capture both stdout and stderr to see actual errors
+  # Filter out log messages (no need to filter warnings anymore as we use REDISCLI_AUTH)
+  local result=$(${redis_cmd} PING 2>&1 | grep -v "^\[" | head -1)
+  local exit_code=$?
+  
+  if [[ "${result}" == "PONG" ]]; then
+    echo "$(logts) Redis is available"
+    return 0
+  else
+    echo "$(logts) Redis is not available"
+    if [[ ${exit_code} -ne 0 ]] || [[ -z "${result}" ]]; then
+      echo "$(logts) Redis connection error (exit code: ${exit_code}):"
+      # Get full error output, suppress password, and filter timestamps
+      ${redis_cmd} PING 2>&1 | grep -v "^\[" | sed 's/-a [^ ]*/-a ****/g'
+    else
+      echo "$(logts) Unexpected response: \"${result}\""
+    fi
+    return 1
+  fi
+}
+
+# Generate a unique lock value (UUID)
+function generate_lock_value() {
+  if [[ -f /proc/sys/kernel/random/uuid ]]; then
+    cat /proc/sys/kernel/random/uuid
+  else
+    uuidgen 2>/dev/null || echo "$(date +%s%N)-$$-${RANDOM}"
+  fi
+}
+
+# =============================================================================
+# Redis Distributed Locking Functions
+# =============================================================================
+
+# Acquire a Redis lock with retries
+# Parameters:
+#   $1 - Lock key (e.g., "gitops:lock:gitops-mas-config.account.cluster.instance")
+#   $2 - Variable name to store lock value (for later release)
+#   $3 - TTL in seconds (optional, defaults to GITOPS_LOCK_TTL)
+#   $4 - Max retries (optional, defaults to GITOPS_LOCK_RETRY_MAX)
+#   $5 - Retry delay in seconds (optional, defaults to GITOPS_LOCK_RETRY_DELAY)
+# Returns: 0 if lock acquired, 1 if failed
+function redis_acquire_lock() {
+  local lock_key="$1"
+  local lock_value_var="$2"
+  local ttl="${3:-${GITOPS_LOCK_TTL}}"
+  local max_retries="${4:-${GITOPS_LOCK_RETRY_MAX}}"
+  local retry_delay="${5:-${GITOPS_LOCK_RETRY_DELAY}}"
+  
+  local lock_value=$(generate_lock_value)
+  local redis_cmd=$(redis_cli_cmd)
+  
+  echo ""
+  echo "$(logts) redis_acquire_lock: ${lock_key}"
+  echo "================================================="
+  echo "Lock TTL: ${ttl}s, Max retries: ${max_retries}, Retry delay: ${retry_delay}s"
+  
+  for (( attempt=1; attempt<=${max_retries}; attempt++ )); do
+    echo ""
+    echo "$(logts) Lock acquisition attempt ${attempt} of ${max_retries}"
+    
+    # Try to acquire lock using SET with NX (only if not exists) and EX (expiry)
+    local result=$(${redis_cmd} SET "${lock_key}" "${lock_value}" NX EX ${ttl} 2>&1 | grep -v "^Warning:")
+    
+    if [[ "${result}" == "OK" ]]; then
+      echo "$(logts) ✓ Lock acquired successfully"
+      echo "================================================="
+      
+      # Store lock value in the provided variable name for later release
+      eval "${lock_value_var}='${lock_value}'"
+      return 0
+    fi
+    
+    if [[ ${attempt} -lt ${max_retries} ]]; then
+      echo "$(logts) Lock currently held by another process, retrying in ${retry_delay}s..."
+      sleep ${retry_delay}
+    fi
+  done
+  
+  echo ""
+  echo "$(logts) ✗ Failed to acquire lock after ${max_retries} attempts"
+  echo "Total wait time: $((max_retries * retry_delay)) seconds"
+  
+  # Show who currently holds the lock for debugging
+  local current_holder=$(${redis_cmd} GET "${lock_key}" 2>&1 | grep -v "^Warning:")
+  if [[ -n "${current_holder}" ]]; then
+    echo "Lock currently held by: ${current_holder}"
+    local ttl=$(${redis_cmd} TTL "${lock_key}" 2>&1 | grep -v "^Warning:")
+    if [[ "${ttl}" =~ ^[0-9]+$ ]]; then
+      echo "Lock will expire in: ${ttl} seconds"
+    fi
+  else
+    echo "Lock status: Not currently held (race condition or just released)"
+  fi
+  echo "================================================="
+  return 1
+}
+
+# Release a Redis lock
+# Parameters:
+#   $1 - Lock key
+#   $2 - Lock value (to verify ownership)
+# Returns: 0 if released, 1 if not owned or error
+function redis_release_lock() {
+  local lock_key="$1"
+  local lock_value="$2"
+  local redis_cmd=$(redis_cli_cmd)
+  
+  echo ""
+  echo "$(logts) redis_release_lock: ${lock_key}"
+  echo "================================================="
+  
+  # Only release if we still own the lock (check value matches)
+  # Use Lua script for atomic check-and-delete
+  local lua_script='if redis.call("get",KEYS[1]) == ARGV[1] then return redis.call("del",KEYS[1]) else return 0 end'
+  local result=$(${redis_cmd} EVAL "${lua_script}" 1 "${lock_key}" "${lock_value}" 2>&1)
+  
+  if [[ "${result}" == "1" ]]; then
+    echo "$(logts) ✓ Lock released successfully"
+    echo "================================================="
+    return 0
+  else
+    echo "$(logts) ⚠ Lock not released (may have expired or not owned)"
+    echo "================================================="
+    return 1
+  fi
+}
+
+# Extend a Redis lock TTL
+# Parameters:
+#   $1 - Lock key
+#   $2 - Lock value (to verify ownership)
+#   $3 - New TTL in seconds
+# Returns: 0 if extended, 1 if not owned or error
+function redis_extend_lock() {
+  local lock_key="$1"
+  local lock_value="$2"
+  local new_ttl="$3"
+  local redis_cmd=$(redis_cli_cmd)
+  
+  echo "$(logts) Extending lock TTL to ${new_ttl}s"
+  
+  # Use Lua script for atomic check-and-expire
+  local lua_script='if redis.call("get",KEYS[1]) == ARGV[1] then return redis.call("expire",KEYS[1],ARGV[2]) else return 0 end'
+  local result=$(${redis_cmd} EVAL "${lua_script}" 1 "${lock_key}" "${lock_value}" "${new_ttl}" 2>&1)
+  
+  if [[ "${result}" == "1" ]]; then
+    echo "$(logts) ✓ Lock TTL extended"
+    return 0
+  else
+    echo "$(logts) ⚠ Lock TTL not extended (may have expired or not owned)"
+    return 1
+  fi
+}
+
+
+function sm_login() {
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    echo "Logging into AWS SecretsManager ..."
+    aws configure set aws_access_key_id $SM_AWS_ACCESS_KEY_ID
+    aws configure set aws_secret_access_key $SM_AWS_SECRET_ACCESS_KEY
+    if [[ -n "${SM_AWS_SESSION_TOKEN}" ]]; then
+      aws configure set aws_session_token "${SM_AWS_SESSION_TOKEN}"
+    fi
+    aws configure set default.region $SM_AWS_REGION
+    export AWS_REGION=$SM_AWS_REGION
+    aws configure list
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    echo "IBM SecretsManager not yet supported"
+    exit 1
+  fi
+}
+
+function sm_list_cluster_secrets() {
+  ACCOUNT=$1
+  CLUSTER_ID=$2
+
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    set +o pipefail
+    LIST_SECRETS_OUTPUT="$(aws secretsmanager list-secrets --output yaml --no-cli-pager --filters Key=name,Values=${ACCOUNT}${DELIMIITER}${CLUSTER_ID}${DELIMIITER})"
+    return_code=$?
+    if [ $return_code -ne 0 ]; then
+      echo "aws: secretmanager list-secrets failed with error: $return_code"
+      exit $return_code
+    fi
+    set -o pipefail
+
+    echo "$LIST_SECRETS_OUTPUT" | yq -r '.SecretList[].Name'
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    echo "IBM SecretsManager not yet supported"
+    exit 1
+  fi
+}
+
+function sm_list_tenant_secrets() {
+  ACCOUNT=$1
+  CLUSTER_ID=$2
+  AISERVICE_INSTANCE_ID=$3
+  TENANT_ID=$4
+
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    set +o pipefail
+    LIST_SECRETS_OUTPUT="$(aws secretsmanager list-secrets --output yaml --no-cli-pager --filters Key=name,Values=${ACCOUNT}${DELIMIITER}${CLUSTER_ID}${DELIMIITER}${AISERVICE_INSTANCE_ID}${DELIMIITER}${TENANT_ID}${DELIMIITER})"
+    return_code=$?
+    if [ $return_code -ne 0 ]; then
+      echo "aws: secretmanager list-secrets failed with error: $return_code"
+      exit $return_code
+    fi
+    set -o pipefail
+
+    echo "$LIST_SECRETS_OUTPUT" | yq -r '.SecretList[].Name'
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    echo "IBM SecretsManager not yet supported"
+    exit 1
+  fi
+}
+
+function sm_update_secret(){
+  SECRET_NAME=$1
+  SECRET_VALUE=$2
+  SECRET_TAGS=$3
+  RETRY="${4:-0}"
+
+  echo "Secret Manager: Updating $SECRET_NAME with tags $SECRET_TAGS"
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    # There's a different command to run depending on whether we are creating or updating a secret
+    # It's annoying there isn't an upsert/idemopotent command as we don't really care either way, but
+    # we need to looking whether the secret exists, so we may as well prevent an update if the secret
+    # exists and is already set to what we want to use.
+
+    # Get the current value
+    set +o pipefail
+    CURRENT_SECRET_VALUE=$(aws secretsmanager get-secret-value --secret-id ${SECRET_NAME} --output json 2> /dev/null | jq -r .SecretString)
+
+    if [[ "$CURRENT_SECRET_VALUE" == "" ]]; then
+      # Create the secret
+      echo "- Secret $SECRET_NAME creating"
+      aws secretsmanager create-secret --name ${SECRET_NAME} --secret-string "${SECRET_VALUE}" --tags "${SECRET_TAGS}"
+      rc=$?
+      if [[ $rc -eq 0 ]]; then
+        echo "- Secret $SECRET_NAME created"
+      elif [[ $RETRY -eq '0' ]]; then
+        echo "Retrying secret update"
+        sleep 120
+        sm_update_secret ${SECRET_NAME} "${SECRET_VALUE}" "${SECRET_TAGS}" "1"
+      else
+        exit 1
+      fi
+    elif [[ "$SECRET_VALUE" != "$CURRENT_SECRET_VALUE" ]]; then
+      # Update the secret
+      echo "- Secret $SECRET_NAME updating"
+      aws secretsmanager update-secret --secret-id ${SECRET_NAME} --secret-string "${SECRET_VALUE}" || exit 1
+      aws secretsmanager tag-resource --secret-id ${SECRET_NAME} --tags "${SECRET_TAGS}"
+      echo "- Secret $SECRET_NAME updated"
+    else
+      # No change
+      echo "- Secret $SECRET_NAME unchanged"
+    fi
+    set -o pipefail
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    echo "IBM SecretsManager not yet supported"
+    exit 1
+  fi
+}
+
+function sm_delete_secret(){
+  SECRET_NAME=$1
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+
+    # Delete the secret
+    set +o pipefail
+    aws secretsmanager delete-secret --force-delete-without-recovery --secret-id ${SECRET_NAME} --output json 2> /dev/null || exit 1
+    set -o pipefail
+
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    echo "IBM SecretsManager not yet supported"
+    exit 1
+  fi
+}
+
+function sm_get_secret(){
+  SECRET_NAME=$1
+  SECRET_ENV_VAR=$2
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    # Get the current value and set it to the provided env var
+    # echo "- Getting Secret $SECRET_NAME to set in env var $SECRET_ENV_VAR"
+    # export $SECRET_ENV_VAR=$(aws secretsmanager get-secret-value --secret-id ${SECRET_NAME} --output json 2> /dev/null | jq -r .SecretString)
+    set +o pipefail
+    aws secretsmanager get-secret-value --secret-id ${SECRET_NAME} --output json 2> /dev/null | jq -r .SecretString
+    set -o pipefail
+
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    # echo "IBM SecretsManager not yet supported"
+    echo ""
+    exit 1
+  fi
+}
+
+function sm_get_secret_value(){
+  SECRET_NAME=$1
+  SECRET_KEY=$2
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    set +o pipefail
+    aws secretsmanager get-secret-value --secret-id ${SECRET_NAME} --output json 2> /dev/null | jq -r .SecretString | jq -r --arg k "${SECRET_KEY}" '.[$k]'
+    set -o pipefail
+
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    # echo "IBM SecretsManager not yet supported"
+    echo ""
+    exit 1
+  fi
+}
+
+function sm_get_secret_file(){
+  SECRET_NAME=$1
+  SECRET_FILE=$2
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    # Get the current value and send it to the file passed in
+    echo "- Getting Secret $SECRET_NAME to set in file $SECRET_FILE"
+    set +o pipefail
+    aws secretsmanager get-secret-value --secret-id ${SECRET_NAME} --output json 2> /dev/null | jq -r .SecretString > $SECRET_FILE
+    set -o pipefail
+
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    echo "IBM SecretsManager not yet supported"
+    exit 1
+  fi
+}
+
+function sm_verify_secret_exists(){
+  SECRET_NAME=$1
+  LOOKUP_KEYS=$2
+  ENFORCE_VALIDATION=${3:-true}
+  echo "ENFORCE_VALIDATION:${ENFORCE_VALIDATION}"
+
+  if [[ "$AVP_TYPE" == "aws" ]]; then
+    echo "- Verifying Secret $SECRET_NAME exists"
+    set +o pipefail
+    aws secretsmanager describe-secret --secret-id ${SECRET_NAME} --output json
+    if [ $? -ne 0 ]; then 
+      echo "Error: Secret ${SECRET_NAME} does not exist" 
+      exit 1 
+    fi
+
+    if [ -n "${LOOKUP_KEYS}" ]; then
+      echo "Secret Keys to validate ${LOOKUP_KEYS}"
+      for secret_key in $(echo $LOOKUP_KEYS | tr "," "\n"); do
+        secret_value=$(aws secretsmanager get-secret-value --secret-id ${SECRET_NAME} --output json | jq -r .SecretString | jq -r --arg k "$secret_key" '.[$k]')
+        echo "String value for secret key $secret_key: ${secret_value:0:4}<snip>"
+        if [[ -z "${secret_value}" || "$secret_value" == null ]]; then
+          if [[ ${ENFORCE_VALIDATION} = false ]]; then
+            echo "*****Warning: Secret key $secret_key does not exist or it is missing value in Secret ${SECRET_NAME}" 
+          else
+            echo "Error: Secret key $secret_key does not exist or it is missing value in Secret ${SECRET_NAME}" 
+            exit 1
+          fi
+        fi
+      done
+    fi
+
+    set -o pipefail
+  elif [[ "$AVP_TYPE" == "ibm" ]]; then
+    # echo "IBM SecretsManager not yet supported"
+    echo ""
+    exit 1
+  fi
+}
+
+function sm_update_account_secret() {
+  ACCOUNT=$1
+  SECRET_NAME=$2
+  SECRET_VALUE=$3
+  SECRET_TAGS=$4
+
+  sm_update_secret ${ACCOUNT}${DELIMIITER}${SECRET_NAME} "${SECRET_VALUE}" "${TAGS}"
+}
+
+function sm_update_cluster_secret() {
+  ACCOUNT=$1
+  CLUSTER_ID=$2
+  SECRET_NAME=$3
+  SECRET_VALUE=$4
+  SECRET_TAGS=$5
+
+  sm_update_secret ${ACCOUNT}${DELIMIITER}${CLUSTER_ID}${DELIMIITER}${SECRET_NAME} "${SECRET_VALUE}" "${TAGS}"
+}
+
+function sm_update_mas_secret() {
+  ACCOUNT=$1
+  CLUSTER_ID=$2
+  MAS_INSTANCE_ID=$3
+  SECRET_NAME=$4
+  SECRET_VALUE=$5
+  SECRET_TAGS=$6
+
+  sm_update_secret ${ACCOUNT}${DELIMIITER}${CLUSTER_ID}${DELIMIITER}${MAS_INSTANCE_ID}${DELIMIITER}${SECRET_NAME} "${SECRET_VALUE}" "${TAGS}"
+}
+
+function sm_get_cluster_secret() {
+  ACCOUNT=$1
+  CLUSTER_ID=$2
+  SECRET_NAME=$3
+  SECRET_ENV_VAR=$4
+
+  sm_get_secret ${ACCOUNT}${DELIMIITER}${CLUSTER_ID}${DELIMIITER}${SECRET_NAME} ${SECRET_ENV_VAR}
+}
+
+
+# Fetches ARN of secret named in first param (e.g. "development/mas-c6/ibm_entitlement") and sets it as the value of the variable named in the second param.
+# This is often needed due to the random suffix e.g. "-fdP1Lx" that AWS seems to apply when secrets are created
+# exit 1 if something goes wrong
+# Example usage:
+#   export SECRET_ARN_IBM_ENTITLEMENT
+#   sm_get_secret_arn "${SECRET_NAME_IBM_ENTITLEMENT}" "SECRET_ARN_IBM_ENTITLEMENT"
+#   echo "${SECRET_NAME_IBM_ENTITLEMENT} ARN: ${SECRET_ARN_IBM_ENTITLEMENT}"
+function sm_get_secret_arn() {
+  local _SECRET_NAME="$1"
+  set +o pipefail
+  local _SECRET_ARN=$(aws secretsmanager describe-secret --secret-id "${_SECRET_NAME}" --output json | jq -r .ARN)
+  set -o pipefail
+
+  # can't check RC of the call inside $(), so we'll have to make do with checking for empty output instead
+   if [ -z "${_SECRET_ARN}" ]; then
+    echo "Failed to get ARN for AWS SM secret named ${_SECRET_NAME}"
+    exit 1
+   fi
+
+   eval "$2=${_SECRET_ARN}"
+}
+
+
+# Manage customer-level MREF AES keystore password for Maximo Manage
+# Manages customer-level MREF (Maximo Real Estate and Facilities) AES keystore password
+# to ensure all environments for a customer share the same encryption password.
+# Updated: 2026-06-11 - Template separator fix included in this build
+# This prevents backflow issues when moving data between prod/dev/test environments.
+#
+# The function:
+# 1. Checks if customer-level password exists at ibm-customer/{ICN}/facilities/{MAS_WORKSPACE_ID}-facilities-vs--sn
+# 2. If not, generates a new secure alphanumeric password
+# 3. Stores password at customer level for reuse across all customer instances
+#
+# Args:
+#   $1 - ICN (IBM Customer Number)
+#   $2 - ACCOUNT_ID
+#   $3 - CLUSTER_ID
+#   $4 - MAS_INSTANCE_ID
+#   $5 - MAS_WORKSPACE_ID
+#   $6 - SECRETS_KEY_SEPERATOR
+#
+# Returns:
+#   0 on success, 1 on failure
+#   Does NOT export password as environment variable
+function manage_customer_mref_password() {
+  local ICN="$1"
+  local ACCOUNT_ID="$2"
+  local CLUSTER_ID="$3"
+  local MAS_INSTANCE_ID="$4"
+  local MAS_WORKSPACE_ID="$5"
+  local SECRETS_KEY_SEPERATOR="$6"
+  
+  if [[ -z "${ICN}" ]]; then
+    echo "ERROR: ICN is required for customer-level MREF password management"
+    return 1
+  fi
+  
+  echo ""
+  echo_h2 "Managing Customer-Level MREF AES Keystore Password"
+  echo "- Customer ICN: ${ICN}"
+  
+  # Define secret path following customer-level secret pattern: ibm-customer/{ICN}/facilities/...
+  local CUSTOMER_SECRET_NAME="ibm-customer${SECRETS_KEY_SEPERATOR}${ICN}${SECRETS_KEY_SEPERATOR}facilities${SECRETS_KEY_SEPERATOR}${MAS_WORKSPACE_ID}-facilities-vs--sn"
+
+  # Check if customer-level secret exists
+  echo "- Checking for customer-level secret: ${CUSTOMER_SECRET_NAME}"
+  set +o pipefail
+  local MREF_PASSWORD=$(sm_get_secret_value "${CUSTOMER_SECRET_NAME}" "pwd" 2>/dev/null)
+  set -o pipefail
+
+  if [[ -n "${MREF_PASSWORD}" ]] && [[ "${MREF_PASSWORD}" != "null" ]]; then
+    echo "- Customer-level MREF password found, reusing existing password"
+    return 0
+  fi
+
+  # Secret not found, generate new secure password
+  echo "- No existing password found, generating new secure password"
+  # Generate secure alphanumeric password (no special characters to avoid escaping issues)
+  # Use a loop to ensure we get exactly 32 characters after filtering
+  while true; do
+    MREF_PASSWORD=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | head -c 64) #pragma: allowlist secret
+    if [[ ${#MREF_PASSWORD} -ge 32 ]]; then
+      MREF_PASSWORD=${MREF_PASSWORD:0:32} #pragma: allowlist secret
+      break
+    fi
+  done
+  local MIGRATION_NOTE="Generated for first deployment"
+  
+  # Store password at customer level
+  echo "- Storing password at customer level: ${CUSTOMER_SECRET_NAME}"
+  local TAGS="[{\"Key\": \"source\", \"Value\": \"gitops_suite_app_config\"}, {\"Key\": \"icn\", \"Value\": \"${ICN}\"}, {\"Key\": \"type\", \"Value\": \"customer-level\"}, {\"Key\": \"purpose\", \"Value\": \"mref-aes-keystore\"}, {\"Key\": \"note\", \"Value\": \"${MIGRATION_NOTE}\"}]"
+  
+  sm_update_secret "${CUSTOMER_SECRET_NAME}" "{\"pwd\": \"${MREF_PASSWORD}\"}" "${TAGS}"
+  
+  if [[ $? -eq 0 ]]; then
+    echo "- Customer-level MREF password successfully stored"
+    return 0
+  else
+    echo "ERROR: Failed to store customer-level MREF password"
+    return 1
+  fi
+}
+
+# =============================================================================
+# Git retry helpers (exponential backoff, error classification)
+# =============================================================================
+# Shared by every retried Git operation against the primary GHE repo (origin, e.g. github.ibm.com) and the secondary
+# GHEC repo (GHE_MIRROR_URL, e.g. ibm.ghe.com): clone, push of the working branch and the mirror push.
+# NOT used by the Git lock branch acquisition or the Redis lock functions, which have their own fixed retry semantics.
+#
+# Environment variables (all optional, read on every call so a caller can override them for a single call).
+# They are deliberately NOT given a value when this file is sourced, so "not set" can be told apart from "set to the default":
+#   GITOPS_GIT_RETRY_MAX_ATTEMPTS  - total attempts per operation (default 5, git_push_with_retries 20)
+#   GITOPS_GIT_RETRY_INITIAL_DELAY - seconds before the first retry, also the fixed delay for non-fast-forward (default 5, git_push_with_retries 10)
+#   GITOPS_GIT_RETRY_MAX_DELAY     - cap in seconds on any single delay (default 60)
+#   GITOPS_GIT_RETRY_MULTIPLIER    - integer growth factor of the delay between transient failures (default 2)
+# Delay before retry N of a transient failure = min(MAX_DELAY, INITIAL_DELAY * MULTIPLIER^(N-1)), e.g. 5, 10, 20, 40, 60.
+# Precedence for git_push_with_retries: positional argument RETRIES / RETRY_DELAY_SECONDS (when given) > environment variable > default.
+#
+# Timing trade-offs of the exponential backoff (sleep time only, excluding the time the git commands take):
+#   - git_push_with_retries (20 attempts, 10s initial, 60s cap): 10+20+40+16x60 = 1030s (about 17 min) when every attempt fails
+#     transiently, against 19x30 = 570s with the former fixed 30s. A short outage is retried sooner (10s, 20s), a long outage is
+#     tolerated longer. Non-fast-forward rejections use the fixed initial delay: 19x10 = 190s in the worst case, so a busy
+#     repo with many concurrent pushers can run out of attempts sooner than the former 30s spacing would.
+#   - clone and primary push in save_to_target_git_repo (5 attempts, 5s initial): 5+10+20+40 = 75s against 120s (clone) and 150s
+#     (save, 5 retries x 30s) before. The retry window is shorter, so an outage longer than ~75s fails these operations
+#     unless GITOPS_GIT_RETRY_MAX_ATTEMPTS / GITOPS_GIT_RETRY_INITIAL_DELAY are raised.
+#   - mirror push (5 attempts, 5s initial): 75s against 20s (3 attempts x 10s) before, for a push that never fails the caller.
+# No jitter is added, concurrent pipelines that fail together also retry together.
+#
+# Only the output of the git commands themselves is classified, never the lines this code echoes (commands, branch,
+# repository and remote names). Commands run by an attempt must be wrapped in git_retry_exec for their output to be
+# classified; names that git echoes back (URLs, quoted names, ref pairs, refs/...) are removed before matching.
+#
+# Error classes (see git_retry_classify_error):
+#   nonff     - another process pushed first, retried after INITIAL_DELAY (the attempt re-fetches and rebases)
+#   transient - network/DNS/TLS/GitHub 5xx/rate limit errors, retried with exponential backoff
+#   permanent - authentication, permission, bad URL, missing repo/branch, rebase conflict, protected branch: never retried
+#   unknown   - anything else that fails, handled like transient so previous "retry everything" behaviour is kept, but bounded
+#
+# git_retry_run return codes: 0 success, 1 retries exhausted, 3 permanent error (stopped without exhausting the retries).
+# Code 2 is deliberately not used, git_push_with_retries uses it for "pre-push access validation failed".
+
+# Regular expressions (extended, case insensitive) matched against the output of a failed git command.
+# Checked in this order: GIT_RETRY_PATTERNS_FATAL, GIT_RETRY_PATTERNS_NONFF, GIT_RETRY_PATTERNS_TRANSIENT, GIT_RETRY_PATTERNS_PERMANENT
+GIT_RETRY_PATTERNS_FATAL=(
+  'CONFLICT \('
+  'Automatic merge failed'
+  'could not apply'
+  'cannot pull with rebase'
+  'protected branch'
+  'hook declined'
+  'GH006'
+  'GH013'
+)
+GIT_RETRY_PATTERNS_NONFF=(
+  'non-fast-forward'
+  'fetch first'
+  'cannot lock ref'
+  'but expected'
+  'tip of your current branch is behind'
+  'remote contains work that you do not have locally'
+  '\[rejected\]'
+)
+GIT_RETRY_PATTERNS_TRANSIENT=(
+  'rate limit'
+  'abuse detection'
+  'Too Many Requests'
+  'returned error: (429|5[0-9][0-9])'
+  'HTTP (429|5[0-9][0-9])'
+  'Internal Server Error'
+  'Service Unavailable'
+  'Bad Gateway'
+  'Gateway Time-?out'
+  'Could not resolve host'
+  'Temporary failure in name resolution'
+  'Name or service not known'
+  'nodename nor servname'
+  'Connection timed out'
+  'Operation timed out'
+  'Connection reset'
+  'Connection refused'
+  'Failed to connect'
+  'Could not connect'
+  'Network is unreachable'
+  'RPC failed'
+  'early EOF'
+  'unexpected disconnect'
+  'remote end hung up'
+  'SSL_ERROR_SYSCALL'
+  'GnuTLS recv error'
+  'TLS connection'
+  'SSL connection timeout'
+)
+GIT_RETRY_PATTERNS_PERMANENT=(
+  'Authentication failed'
+  'could not read (Username|Password)'
+  'terminal prompts disabled'
+  'Invalid username or password'
+  'Bad credentials'
+  'password authentication was removed'
+  'Permission denied'
+  'Permission to .* denied'
+  'returned error: (401|403)'
+  'HTTP (401|403)'
+  'repository .* not found'
+  'does not appear to be a git repository'
+  'Invalid URL'
+  'URL using bad/illegal format'
+  "couldn't find remote ref"
+)
+
+# Sleeps for the given number of seconds, a single place that tests can intercept
+function git_retry_sleep() {
+  sleep "$1"
+}
+
+# Prints the value of the named environment variable if it is a positive integer, otherwise the default.
+# An unset or empty variable gives the default silently, an invalid value gives the default and a warning on stderr.
+# usage: git_retry_int VARIABLE_NAME DEFAULT
+function git_retry_int() {
+  local VALUE="${!1}"
+  if [[ -z "${VALUE}" ]]; then
+    echo "${2}"
+  elif [[ "${VALUE}" =~ ^[0-9]+$ ]] && (( VALUE > 0 )); then
+    echo "${VALUE}"
+  else
+    echo "$(logts) git_retry: WARNING: ignoring invalid ${1}='${VALUE}', using ${2}" >&2
+    echo "${2}"
+  fi
+}
+
+# Prints the delay in seconds before the retry that follows the given failed attempt: min(MAX, INITIAL * MULTIPLIER^(ATTEMPT-1))
+# usage: git_retry_backoff_delay ATTEMPT [INITIAL_DELAY] [MAX_DELAY] [MULTIPLIER]
+function git_retry_backoff_delay() {
+  local ATTEMPT="${1:-1}"
+  local INITIAL="${2:-$(git_retry_int GITOPS_GIT_RETRY_INITIAL_DELAY 5)}"
+  local MAX="${3:-$(git_retry_int GITOPS_GIT_RETRY_MAX_DELAY 60)}"
+  local MULTIPLIER="${4:-$(git_retry_int GITOPS_GIT_RETRY_MULTIPLIER 2)}"
+  local DELAY="${INITIAL}"
+  local i
+
+  for (( i=1; i<ATTEMPT; i++ )); do
+    DELAY=$(( DELAY * MULTIPLIER ))
+    if (( DELAY >= MAX )); then
+      break
+    fi
+  done
+  if (( DELAY > MAX )); then
+    DELAY="${MAX}"
+  fi
+  echo "${DELAY}"
+}
+
+# Returns 0 if the file matches any of the given regular expressions
+# usage: git_retry_match FILE REGEX...
+function git_retry_match() {
+  local FILE="$1"
+  shift
+  local IFS='|'
+  local REGEX="$*"
+  grep -Eiq -- "${REGEX}" "${FILE}"
+}
+
+# Prints the output of a failed git command without the names git echoes back, so that a branch, repository or remote
+# named like an error pattern (e.g. "conflict", "protected branch", "fetch first") can not be mistaken for the error:
+#   - lines with a ref pair (" * branch X -> FETCH_HEAD", " ! [rejected] X -> Y (reason)") are dropped, keeping only the
+#     "[rejected]" marker and the parenthesised reason of a rejection
+#   - URLs, scp style remotes, quoted names and refs/... paths are removed
+#   - the ref name after "couldn't find remote ref" is removed
+# usage: git_retry_sanitize_output OUTPUT_FILE
+function git_retry_sanitize_output() {
+  sed -E \
+    -e 's#^(.*\[(remote )?rejected\]).* -> .*(\([^()]*\))[[:space:]]*$#\1 \3#' \
+    -e '/\[(remote )?rejected\]/! { /[^[:space:]] -> /d; }' \
+    -e "s#[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]'\"]+##g" \
+    -e 's#[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:[^[:space:]]+##g' \
+    -e "s#'[^']*'##g" \
+    -e 's#"[^"]*"##g' \
+    -e 's#refs/[^[:space:]]+##g' \
+    -e "s#(find remote ref).*#\1#" \
+    "$1"
+}
+
+# Prints the error class (nonff, transient, permanent or unknown) of the output of a failed git command.
+# Only the output of git is expected here, see git_retry_exec, and it is sanitised first, see git_retry_sanitize_output.
+# usage: git_retry_classify_error OUTPUT_FILE
+function git_retry_classify_error() {
+  local FILE
+  FILE=$(mktemp)
+  git_retry_sanitize_output "$1" > "${FILE}"
+  if git_retry_match "${FILE}" "${GIT_RETRY_PATTERNS_FATAL[@]}"; then
+    echo "permanent"
+  elif git_retry_match "${FILE}" "${GIT_RETRY_PATTERNS_NONFF[@]}"; then
+    echo "nonff"
+  elif git_retry_match "${FILE}" "${GIT_RETRY_PATTERNS_TRANSIENT[@]}"; then
+    echo "transient"
+  elif git_retry_match "${FILE}" "${GIT_RETRY_PATTERNS_PERMANENT[@]}"; then
+    echo "permanent"
+  else
+    echo "unknown"
+  fi
+  rm -f "${FILE}"
+}
+
+# Runs a command, showing its output and also recording it (stdout and stderr) for the error classification of the
+# enclosing git_retry_run. Wrap every git command of a retried attempt in it, so that only what git itself printed is
+# classified and not the commands and names the attempt echoes. Outside git_retry_run it just runs the command.
+# usage: git_retry_exec COMMAND [ARGS...]
+function git_retry_exec() {
+  if [[ -z "${GIT_RETRY_CLASS_FILE}" ]]; then
+    "$@"
+    return $?
+  fi
+  "$@" 2>&1 | tee -a "${GIT_RETRY_CLASS_FILE}"
+  return "${PIPESTATUS[0]}"
+}
+
+# Masks credentials in the text read from stdin: the user:password part of any http(s) URL, and the given secret
+# usage: git_retry_mask [SECRET]
+function git_retry_mask() {
+  local SECRET="$1"
+  local LINE
+  sed -E 's#(https?://)[^/@[:space:]]+@#\1****@#g' | while IFS= read -r LINE || [[ -n "${LINE}" ]]; do
+    if [[ -n "${SECRET}" ]]; then
+      LINE=${LINE//"${SECRET}"/****}
+    fi
+    printf '%s\n' "${LINE}"
+  done
+}
+
+# Prints a remote without credentials, for logging. The remote is a URL, or the name of a remote of the clone
+# usage: git_retry_remote_display LOCAL_REPO_DIR REMOTE_NAME_OR_URL
+function git_retry_remote_display() {
+  local REMOTE="$2"
+  if [[ "${REMOTE}" != *://* ]]; then
+    REMOTE=$(git -C "$1" remote get-url "${REMOTE}" 2> /dev/null || echo "$2")
+  fi
+  echo "${REMOTE}" | sed -E 's#(://)[^/@]*@#\1#'
+}
+
+# Runs a command, retrying it with exponential backoff when it fails with a transient error.
+# The command output is captured, classified and printed with credentials masked. Every failed attempt logs the
+# attempt number, error class, remote and the delay before the next attempt. See the header above for the settings.
+# usage: git_retry_run LABEL REMOTE_DISPLAY SECRET_TO_MASK -- COMMAND [ARGS...]
+function git_retry_run() {
+  local LABEL="$1"
+  local REMOTE_DISPLAY="$2"
+  local SECRET="$3"
+  shift 3
+  if [[ "$1" == "--" ]]; then
+    shift
+  fi
+
+  local MAX_ATTEMPTS INITIAL MAX_DELAY MULTIPLIER
+  MAX_ATTEMPTS=$(git_retry_int GITOPS_GIT_RETRY_MAX_ATTEMPTS 5)
+  INITIAL=$(git_retry_int GITOPS_GIT_RETRY_INITIAL_DELAY 5)
+  MAX_DELAY=$(git_retry_int GITOPS_GIT_RETRY_MAX_DELAY 60)
+  MULTIPLIER=$(git_retry_int GITOPS_GIT_RETRY_MULTIPLIER 2)
+  if (( MAX_DELAY < INITIAL )); then
+    MAX_DELAY="${INITIAL}"
+  fi
+
+  # OUTPUT_FILE has everything the attempt printed, shown masked. GIT_RETRY_CLASS_FILE only has the output of the git
+  # commands run through git_retry_exec and is the only thing classified, never the lines the attempt echoes itself
+  local ATTEMPT RC CLASS DELAY OUTPUT_FILE
+  local GIT_RETRY_CLASS_FILE
+  GIT_RETRY_CLASS_FILE=$(mktemp)
+  export GIT_RETRY_CLASS_FILE
+  for (( ATTEMPT=1; ATTEMPT<=MAX_ATTEMPTS; ATTEMPT++ )); do
+    OUTPUT_FILE=$(mktemp)
+    : > "${GIT_RETRY_CLASS_FILE}"
+    "$@" > "${OUTPUT_FILE}" 2>&1
+    RC=$?
+    git_retry_mask "${SECRET}" < "${OUTPUT_FILE}"
+
+    if [[ ${RC} -eq 0 ]]; then
+      rm -f "${OUTPUT_FILE}" "${GIT_RETRY_CLASS_FILE}"
+      if (( ATTEMPT > 1 )); then
+        echo "$(logts) git_retry: ${LABEL} succeeded on attempt ${ATTEMPT}/${MAX_ATTEMPTS} remote=${REMOTE_DISPLAY}"
+      fi
+      return 0
+    fi
+
+    CLASS=$(git_retry_classify_error "${GIT_RETRY_CLASS_FILE}")
+    rm -f "${OUTPUT_FILE}"
+
+    if [[ "${CLASS}" == "permanent" ]]; then
+      rm -f "${GIT_RETRY_CLASS_FILE}"
+      echo "$(logts) git_retry: ${LABEL} attempt ${ATTEMPT}/${MAX_ATTEMPTS} failed (rc=${RC}, class=permanent) remote=${REMOTE_DISPLAY}, permanent error, not retrying"
+      return 3
+    fi
+    if (( ATTEMPT >= MAX_ATTEMPTS )); then
+      rm -f "${GIT_RETRY_CLASS_FILE}"
+      echo "$(logts) git_retry: ${LABEL} attempt ${ATTEMPT}/${MAX_ATTEMPTS} failed (rc=${RC}, class=${CLASS}) remote=${REMOTE_DISPLAY}, giving up"
+      return 1
+    fi
+
+    if [[ "${CLASS}" == "nonff" ]]; then
+      DELAY="${INITIAL}"
+    else
+      DELAY=$(git_retry_backoff_delay "${ATTEMPT}" "${INITIAL}" "${MAX_DELAY}" "${MULTIPLIER}")
+    fi
+    echo "$(logts) git_retry: ${LABEL} attempt ${ATTEMPT}/${MAX_ATTEMPTS} failed (rc=${RC}, class=${CLASS}) remote=${REMOTE_DISPLAY}, next retry in ${DELAY}s"
+    git_retry_sleep "${DELAY}"
+  done
+  rm -f "${GIT_RETRY_CLASS_FILE}"
+  return 1
+}
+
+# Runs git without ever prompting for credentials, so a bad credential fails fast instead of hanging
+function git_noprompt() {
+  GIT_TERMINAL_PROMPT=0 git "$@"
+}
+
+# One attempt at pushing a branch: refresh the origin token, then if the branch exists on the remote fetch it and
+# rebase the local commits onto it, then push. The push never uses --force: when another process pushed first the
+# next attempt fetches and rebases again. A failed rebase is aborted so the clone is left clean.
+# When the origin token can not be refreshed the attempt fails, unless ON_REFRESH_FAILURE is "continue": then it warns and
+# goes on with the existing remote URL (the behaviour git_push_with_retries always had).
+# usage: git_push_branch_attempt LOCAL_REPO_DIR GIT_BRANCH REMOTE_NAME_OR_URL [REMOTE_DISPLAY] [ON_REFRESH_FAILURE]
+function git_push_branch_attempt() {
+  local REPO_DIR="$1"
+  local BRANCH="$2"
+  local REMOTE="$3"
+  local REMOTE_LABEL="${4:-${REMOTE}}"
+  local ON_REFRESH_FAILURE="${5:-fail}"
+  local RC
+
+  if [[ "${REMOTE}" == "origin" ]]; then
+    if ! github_refresh_origin_token "${REPO_DIR}"; then
+      if [[ "${ON_REFRESH_FAILURE}" == "continue" ]]; then
+        echo "$(logts) git: WARNING: could not refresh the credentials of origin, continuing with the existing remote URL"
+      else
+        echo "$(logts) git: could not refresh the credentials of origin"
+        return 1
+      fi
+    fi
+  fi
+
+  echo ""
+  echo "$(logts) git ls-remote --exit-code --heads ${REMOTE_LABEL} ${BRANCH}"
+  echo "-------------------------------------------------"
+  git_retry_exec git_noprompt -C "${REPO_DIR}" ls-remote --exit-code --heads "${REMOTE}" "${BRANCH}" > /dev/null
+  RC=$?
+  if [[ ${RC} -eq 0 ]]; then
+    echo ""
+    echo "$(logts) git fetch ${REMOTE_LABEL} ${BRANCH}"
+    echo "-------------------------------------------------"
+    git_retry_exec git_noprompt -C "${REPO_DIR}" fetch "${REMOTE}" "${BRANCH}" || return $?
+
+    echo ""
+    echo "$(logts) git pull --rebase ${REMOTE_LABEL} ${BRANCH}"
+    echo "-------------------------------------------------"
+    git_retry_exec git_noprompt -C "${REPO_DIR}" pull --rebase "${REMOTE}" "${BRANCH}"
+    RC=$?
+    if [[ ${RC} -ne 0 ]]; then
+      git -C "${REPO_DIR}" rebase --abort > /dev/null 2>&1
+      return ${RC}
+    fi
+  elif [[ ${RC} -eq 2 ]]; then
+    echo "$(logts) git: branch ${BRANCH} does not exist on ${REMOTE_LABEL} yet, nothing to pull"
+  else
+    return ${RC}
+  fi
+
+  echo ""
+  if [[ "${REMOTE}" == "origin" ]]; then
+    echo "$(logts) git push -u origin ${BRANCH}"
+    echo "-------------------------------------------------"
+    github_log_push_auth "${REPO_DIR}"
+    git_retry_exec git_noprompt -C "${REPO_DIR}" push -u origin "${BRANCH}"
+  else
+    echo "$(logts) git push ${REMOTE_LABEL} ${BRANCH}"
+    echo "-------------------------------------------------"
+    git_retry_exec git_noprompt -C "${REPO_DIR}" push "${REMOTE}" "refs/heads/${BRANCH}:refs/heads/${BRANCH}"
+  fi
+}
+
+# Pushes a branch to a remote of the clone, retrying with exponential backoff, see git_push_branch_attempt
+# usage: git_push_branch_with_retry LABEL LOCAL_REPO_DIR GIT_BRANCH [REMOTE_NAME_OR_URL] [SECRET_TO_MASK] [REMOTE_DISPLAY] [ON_REFRESH_FAILURE]
+# Returns the git_retry_run return codes
+function git_push_branch_with_retry() {
+  local LABEL="$1"
+  local REPO_DIR="$2"
+  local BRANCH="$3"
+  local REMOTE="${4:-origin}"
+  local SECRET="$5"
+  local REMOTE_LABEL="$6"
+  local ON_REFRESH_FAILURE="$7"
+
+  if [[ -z "${REMOTE_LABEL}" ]]; then
+    REMOTE_LABEL=$(git_retry_remote_display "${REPO_DIR}" "${REMOTE}")
+  fi
+  git_retry_run "${LABEL}" "${REMOTE_LABEL}" "${SECRET}" -- \
+    git_push_branch_attempt "${REPO_DIR}" "${BRANCH}" "${REMOTE}" "${REMOTE_LABEL}" "${ON_REFRESH_FAILURE}"
+}
+
+
+
+# One attempt at pushing a branch to the secondary (mirror) repo, run by git_retry_run from mirror_push_to_secondary_remote.
+# Renews the GitHub App token (cached, see github_app_get_token) when the App is used, then pulls (rebase) the branch
+# if it exists on the mirror and pushes it, see git_push_branch_attempt.
+# usage: mirror_push_attempt LOCAL_REPO_DIR BRANCH MIRROR_URL USE_APP HOST ORG REPO PAT_AUTH_URL
+function mirror_push_attempt() {
+  local REPO_DIR="$1"
+  local BRANCH="$2"
+  local URL="$3"
+  local USE_APP="$4"
+  local HOST="$5"
+  local ORG="$6"
+  local REPO="$7"
+  local AUTH_URL="$8"
+
+  if [[ "${USE_APP}" == "true" ]]; then
+    local TOKEN
+    TOKEN=$(github_app_get_token "${HOST}" "${ORG}" "${REPO}" "${GHC_GITHUB_APP_ID}" "${GHC_GITHUB_APP_PRIVATE_KEY}")
+    if [[ -z "${TOKEN}" ]]; then
+      echo "$(logts) mirror: no GitHub App token for ${ORG}/${REPO} on ${HOST}"
+      return 1
+    fi
+    AUTH_URL="https://x-access-token:${TOKEN}@${HOST}/${ORG}/${REPO}.git"
+    echo "$(logts) mirror: pushing with GitHub App ${GHC_GITHUB_APP_ID} (GHC_GITHUB_APP_ID/GHC_GITHUB_APP_PRIVATE_KEY) to ${HOST}/${ORG}/${REPO}"
+  else
+    echo "$(logts) mirror: pushing with GHC_GITHUB_PAT (GHC_GITHUB_APP_ID/GHC_GITHUB_APP_PRIVATE_KEY not set) to ${URL}"
+  fi
+  git_push_branch_attempt "${REPO_DIR}" "${BRANCH}" "${AUTH_URL}" "${URL}"
+}
+
+# Mirrors a branch that was just pushed to the primary GitOps repo to a second GitHub instance repo.
+# Each attempt first pulls (rebase) the branch from the mirror, if it exists there, and then pushes, so
+# commits made directly on the mirror do not cause the push to be rejected. The local clone is reset to
+# its original commit afterwards so the caller never sees mirror-only changes.
+# Callers must only call this when GHE_MIRROR_URL is set. It never fails the caller: a mirror failure
+# is logged as a warning so it can not block the primary GitOps flow.
+# Retries follow the shared policy of the Git retry helpers above (GITOPS_GIT_RETRY_* variables).
+#
+# Environment variables:
+#   GHE_MIRROR_URL  - full https URL of the mirror repo, e.g. https://ibm.ghe.com/sw-gitops/maximo-test
+#   GHC_GITHUB_APP_ID and GHC_GITHUB_APP_PRIVATE_KEY - GitHub App of the mirror GitHub instance (preferred)
+#   GHC_GITHUB_PAT  - PAT for the mirror GitHub instance, used when the GitHub App is not configured
+#
+# Parameters:
+#   $1 - local git repo directory
+#   $2 - branch to mirror
+function mirror_push_to_secondary_remote() {
+  local MIRROR_REPO_DIR="$1"
+  local MIRROR_BRANCH="$2"
+
+  local MIRROR_URL="${GHE_MIRROR_URL%/}"
+  local MIRROR_USE_APP=false
+  if [[ -n "${GHC_GITHUB_APP_ID}" && -n "${GHC_GITHUB_APP_PRIVATE_KEY}" ]]; then
+    MIRROR_USE_APP=true
+  elif [[ -z "${GHC_GITHUB_PAT}" ]]; then
+    echo "$(logts) WARNING: mirror: GHE_MIRROR_URL is set but neither the GitHub App (GHC_GITHUB_APP_ID, GHC_GITHUB_APP_PRIVATE_KEY) nor GHC_GITHUB_PAT is set, skipping mirror push"
+    return 0
+  fi
+
+  local MIRROR_HOST MIRROR_ORG MIRROR_REPO
+  if [[ "${MIRROR_URL}" =~ ^https://([^/]+)/([^/]+)/([^/]+)$ ]]; then
+    MIRROR_HOST=${BASH_REMATCH[1]}
+    MIRROR_ORG=${BASH_REMATCH[2]}
+    MIRROR_REPO=${BASH_REMATCH[3]%.git}
+  elif [[ "${MIRROR_USE_APP}" == "true" ]]; then
+    echo "$(logts) WARNING: mirror: can not read host/org/repo from GHE_MIRROR_URL (${MIRROR_URL}), skipping mirror push"
+    return 0
+  fi
+
+  # The secret embedded in the mirror URL, masked in git output. A GitHub App token is renewed on every attempt
+  local MIRROR_SECRET MIRROR_AUTH_URL
+  if [[ "${MIRROR_USE_APP}" != "true" ]]; then
+    MIRROR_SECRET="${GHC_GITHUB_PAT}"
+    # Insert the credentials after the scheme: https://host/org/repo -> https://git:PAT@host/org/repo
+    MIRROR_AUTH_URL="https://git:${MIRROR_SECRET}@${MIRROR_URL#https://}"
+  fi
+  local mirror_rc=1
+
+  # Remember where the primary push left the clone so it can be restored after mirroring
+  local ORIG_HEAD
+  ORIG_HEAD=$(git -C "${MIRROR_REPO_DIR}" rev-parse HEAD)
+
+  # Same retry policy as the primary push (git_retry_run): exponential backoff for transient errors, fetch and
+  # rebase again when the mirror is ahead (never --force), no retry for permanent errors.
+  # A GitHub App token is renewed on every attempt inside mirror_push_attempt
+  git_retry_run "mirror push" "${MIRROR_URL}" "${MIRROR_SECRET}" -- \
+    mirror_push_attempt "${MIRROR_REPO_DIR}" "${MIRROR_BRANCH}" "${MIRROR_URL}" "${MIRROR_USE_APP}" "${MIRROR_HOST}" "${MIRROR_ORG}" "${MIRROR_REPO}" "${MIRROR_AUTH_URL}"
+  mirror_rc=$?
+  if [[ ${mirror_rc} -eq 0 ]]; then
+    echo "$(logts) mirror: pushed ${MIRROR_BRANCH} to ${MIRROR_URL}"
+  fi
+
+  # Restore the clone to the commit the primary push left it on
+  git -C "${MIRROR_REPO_DIR}" reset --hard "${ORIG_HEAD}" > /dev/null 2>&1
+
+  if [[ ${mirror_rc} -ne 0 ]]; then
+    echo "$(logts) WARNING: mirror: failed to push ${MIRROR_BRANCH} to ${MIRROR_URL} (rc: ${mirror_rc}), continuing"
+  fi
+  return 0
+}
+
+# GitHub App authentication
+# -----------------------------------------------------------------------------
+# When GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are set, git operations against GitHub use a short lived (1 hour)
+# GitHub App installation token instead of GITHUB_PAT. Otherwise GITHUB_PAT is used as before.
+#   GITHUB_APP_ID           - the numeric App ID
+#   GITHUB_APP_PRIVATE_KEY  - the App private key, either PEM or base64 encoded PEM
+# The API base is https://<host>/api/v3 for GitHub Enterprise Server (e.g. github.ibm.com) and https://api.<host>
+# for GitHub Enterprise Cloud (e.g. ibm.ghe.com). (GHEC) uses its own App: GHC_GITHUB_APP_ID and GHC_GITHUB_APP_PRIVATE_KEY
+# Installation tokens are cached per repo in a file, and renewed when they are close to expiring
+GITHUB_APP_TOKEN_CACHE_DIR="${GITHUB_APP_TOKEN_CACHE_DIR:-/tmp/github-app-tokens}"
+
+# Prints the REST API base URL of a GitHub host
+# usage: github_api_base GITHUB_HOST
+function github_api_base() {
+  if [[ "$1" == *.ghe.com ]]; then
+    echo "https://api.$1"
+  else
+    echo "https://$1/api/v3"
+  fi
+}
+
+function github_app_enabled() {
+  [[ -n "${GITHUB_APP_ID}" && -n "${GITHUB_APP_PRIVATE_KEY}" ]]
+}
+
+# Prints a GitHub App installation token for the repo, or nothing (and returns 1) if it can't get one
+# Uses GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY unless an App ID and private key are given
+# usage: github_app_get_token GITHUB_HOST GITHUB_ORG GITHUB_REPO [APP_ID APP_PRIVATE_KEY]
+function github_app_get_token() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=${3%.git}
+  local APP_ID=${4:-${GITHUB_APP_ID}}
+  local APP_PRIVATE_KEY=${5:-${GITHUB_APP_PRIVATE_KEY}}
+  local API_URL=$(github_api_base "${GITHUB_HOST}")
+
+  mkdir -p "${GITHUB_APP_TOKEN_CACHE_DIR}" && chmod 700 "${GITHUB_APP_TOKEN_CACHE_DIR}"
+  local CACHE_FILE="${GITHUB_APP_TOKEN_CACHE_DIR}/${GITHUB_HOST}_${GITHUB_ORG}_${GITHUB_REPO}"
+
+  # Reuse the cached token if it has more than 10 minutes left
+  if [[ -f "${CACHE_FILE}" ]]; then
+    local CACHED_EXPIRES=$(sed -n 1p "${CACHE_FILE}")
+    if [[ "${CACHED_EXPIRES}" =~ ^[0-9]+$ ]] && (( CACHED_EXPIRES - $(date +%s) > 600 )); then
+      sed -n 2p "${CACHE_FILE}"
+      return 0
+    fi
+  fi
+
+  local KEY_FILE=$(mktemp)
+  chmod 600 "${KEY_FILE}"
+  printf '%s\n' "${APP_PRIVATE_KEY}" > "${KEY_FILE}"
+  # Accept the private key base64 encoded as well as PEM
+  if ! grep -q "BEGIN" "${KEY_FILE}"; then
+    printf '%s' "${APP_PRIVATE_KEY}" | base64 -d > "${KEY_FILE}" 2> /dev/null
+  fi
+
+  local NOW=$(date +%s)
+  local JWT_HEADER=$(printf '{"alg":"RS256","typ":"JWT"}' | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+  local JWT_PAYLOAD=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((NOW-60)) $((NOW+540)) "${APP_ID}" | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+  local JWT_SIGNATURE=$(printf '%s.%s' "${JWT_HEADER}" "${JWT_PAYLOAD}" | openssl dgst -sha256 -sign "${KEY_FILE}" -binary 2> /dev/null | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+  rm -f "${KEY_FILE}"
+  local JWT="${JWT_HEADER}.${JWT_PAYLOAD}.${JWT_SIGNATURE}"
+
+  local INSTALLATION_ID=$(curl -sf -H "Authorization: Bearer ${JWT}" -H "Accept: application/vnd.github+json" "${API_URL}/repos/${GITHUB_ORG}/${GITHUB_REPO}/installation" | jq -r '.id // empty')
+  if [[ -z "${INSTALLATION_ID}" ]]; then
+    echo "$(logts) github_app: failed to find the installation of GitHub App ${APP_ID} on ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+    return 1
+  fi
+
+  local TOKEN_RESPONSE=$(curl -sf -X POST -H "Authorization: Bearer ${JWT}" -H "Accept: application/vnd.github+json" "${API_URL}/app/installations/${INSTALLATION_ID}/access_tokens")
+  local TOKEN=$(echo "${TOKEN_RESPONSE}" | jq -r '.token // empty')
+  if [[ -z "${TOKEN}" ]]; then
+    echo "$(logts) github_app: failed to get an installation token for ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+    return 1
+  fi
+
+  # Tokens last 1 hour, fall back to 50 minutes if the expiry can't be read
+  local EXPIRES=$(( $(date +%s) + 3000 ))
+  local EXPIRES_AT=$(echo "${TOKEN_RESPONSE}" | jq -r '.expires_at // empty')
+  if [[ -n "${EXPIRES_AT}" ]]; then
+    local PARSED=$(date -u -d "${EXPIRES_AT}" +%s 2> /dev/null || date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "${EXPIRES_AT}" +%s 2> /dev/null)
+    [[ "${PARSED}" =~ ^[0-9]+$ ]] && EXPIRES=${PARSED}
+  fi
+
+  (umask 077; printf '%s\n%s\n' "${EXPIRES}" "${TOKEN}" > "${CACHE_FILE}")
+  echo "$(logts) github_app: using GitHub App ${APP_ID} installation token for ${GITHUB_HOST}/${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "${TOKEN}"
+}
+
+# Prints the credentials to embed in an https git URL, as user:secret
+# A GitHub App installation token if GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY are set, otherwise the GITHUB_PAT
+# usage: github_git_credentials GITHUB_HOST GITHUB_ORG GITHUB_REPO
+function github_git_credentials() {
+  if github_app_enabled; then
+    local APP_TOKEN
+    APP_TOKEN=$(github_app_get_token "$1" "$2" "$3") || return 1
+    echo "x-access-token:${APP_TOKEN}"
+  else
+    echo "$(logts) github_app: GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY not set, using GITHUB_PAT for ${1}/${2}/${3}" >&2
+    echo "git:${GITHUB_PAT}"
+  fi
+}
+
+# Points the origin remote of an existing clone at a fresh GitHub App token, so a push or pull made more than an
+# hour after the clone still works. Does nothing when the GitHub App is not in use or origin is not an https remote.
+# usage: github_refresh_origin_token LOCAL_REPO_DIR
+function github_refresh_origin_token() {
+  github_app_enabled || return 0
+
+  local REPO_DIR=$1
+  local ORIGIN_URL=$(git -C "${REPO_DIR}" remote get-url origin 2> /dev/null)
+  if [[ ! "${ORIGIN_URL}" =~ ^https://([^@/]+@)?([^/]+)/([^/]+)/([^/]+)$ ]]; then
+    return 0
+  fi
+  local HOST=${BASH_REMATCH[2]}
+  local ORG=${BASH_REMATCH[3]}
+  local REPO=${BASH_REMATCH[4]%.git}
+
+  local CREDENTIALS
+  CREDENTIALS=$(github_git_credentials "${HOST}" "${ORG}" "${REPO}") || return 1
+  git -C "${REPO_DIR}" remote set-url origin "https://${CREDENTIALS}@${HOST}/${ORG}/${REPO}.git"
+}
+
+# Logs which credential the origin remote of a clone will push with
+function github_log_push_auth() {
+  local ORIGIN_URL=$(git -C "$1" remote get-url origin 2> /dev/null)
+  if [[ "${ORIGIN_URL}" == https://x-access-token:* ]]; then
+    echo "$(logts) git: pushing with GitHub App ${GITHUB_APP_ID} installation token to ${ORIGIN_URL#*@}"
+  elif [[ "${ORIGIN_URL}" == https://* ]]; then
+    echo "$(logts) git: pushing with GITHUB_PAT to ${ORIGIN_URL#*@}"
+  else
+    echo "$(logts) git: pushing with SSH to ${ORIGIN_URL}"
+  fi
+}
+
+# Prints the token for GitHub REST API calls against the repo: a GitHub App installation token if
+# GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY are set, otherwise the GITHUB_PAT. Prints nothing if no token is available.
+function github_api_token() {
+  if github_app_enabled; then
+    github_app_get_token "$1" "$2" "$3"
+  else
+    echo "${GITHUB_PAT}"
+  fi
+}
+
+# Checks write access to one git remote with a dry-run push (nothing is sent). A dry-run push authenticates against
+# the receive-pack endpoint, so it fails if the repo does not exist or the credentials can not push to it, which
+# DNS or plain HTTP connectivity checks would not detect. Credentials are masked in the output.
+# usage: git_check_remote_push_access LABEL LOCAL_REPO_DIR REMOTE_NAME_OR_URL GIT_BRANCH [SECRET_TO_MASK]
+function git_check_remote_push_access() {
+  local LABEL="$1"
+  local REPO_DIR="$2"
+  local REMOTE="$3"
+  local BRANCH="$4"
+  local SECRET="$5"
+  local OUTPUT RC
+
+  # --force so a remote that is ahead (resolved later by pull --rebase) is not reported as a failure
+  OUTPUT=$(GIT_TERMINAL_PROMPT=0 git -C "${REPO_DIR}" push --dry-run --force --no-verify "${REMOTE}" "refs/heads/${BRANCH}:refs/heads/${BRANCH}" 2>&1)
+  RC=$?
+  if [[ ${RC} -ne 0 ]]; then
+    if [[ -n "${SECRET}" ]]; then
+      OUTPUT=${OUTPUT//"${SECRET}"/****}
+    fi
+    echo "$(logts) git_precheck: ERROR: ${LABEL} repository access check failed (rc: ${RC})"
+    echo "${OUTPUT}" | sed 's/^/    /'
+  fi
+  return ${RC}
+}
+
+# Pre-push validation, run once before a save/push operation pushes to the primary GHE repo (origin) and then
+# mirrors to the secondary GHEC repo (GHE_MIRROR_URL). Only runs when GHE_MIRROR_URL is set and non-empty, otherwise
+# it does nothing and returns 0, so the primary push behaves as it always has.
+# Both repos are always checked and every failure is reported, so a single run shows everything that needs fixing.
+# Returns 1 if either repo can not be pushed to, in which case the caller must not push to either remote.
+#
+# Environment variables:
+#   GHE_MIRROR_URL  - full https URL of the secondary repo, e.g. https://ibm.ghe.com/sw-gitops/maximo-test
+#   GHC_GITHUB_APP_ID and GHC_GITHUB_APP_PRIVATE_KEY - GitHub App of the secondary GitHub instance (preferred)
+#   GHC_GITHUB_PAT  - PAT for the secondary GitHub instance, used when the GitHub App is not configured
+#
+# usage: validate_gitops_push_access LOCAL_REPO_DIR GIT_BRANCH
+function validate_gitops_push_access() {
+  local REPO_DIR="$1"
+  local BRANCH="$2"
+  local EFFECTIVE_MIRROR_URL="${GITOPS_TEST_PRECHECK_MIRROR_URL:-${GHE_MIRROR_URL}}"
+
+  if [[ -z "${EFFECTIVE_MIRROR_URL}" ]]; then
+    return 0
+  fi
+
+  echo ""
+  if [[ -n "${GITOPS_TEST_PRECHECK_MIRROR_URL:-}" ]]; then
+    echo "$(logts) gitops_test_hook: overriding GHE_MIRROR_URL for pre-check test"
+  fi
+  echo "$(logts) git_precheck: validating push access to the primary and secondary (GHE_MIRROR_URL) repositories before pushing"
+  echo "-------------------------------------------------"
+  local FAILED=0
+
+  # Primary repo: origin of the clone, using its configured credentials (GitHub App token refreshed, PAT or SSH)
+  local ORIGIN_URL ORIGIN_DISPLAY ORIGIN_SECRET
+  ORIGIN_URL=$(git -C "${REPO_DIR}" remote get-url origin 2> /dev/null)
+  ORIGIN_DISPLAY="${ORIGIN_URL}"
+  if [[ "${ORIGIN_URL}" == https://*@* ]]; then
+    ORIGIN_DISPLAY="https://${ORIGIN_URL#*@}"
+  fi
+  if ! github_refresh_origin_token "${REPO_DIR}"; then
+    echo "$(logts) git_precheck: ERROR: primary (${ORIGIN_DISPLAY}) repository access check failed, could not get credentials"
+    FAILED=1
+  else
+    ORIGIN_URL=$(git -C "${REPO_DIR}" remote get-url origin 2> /dev/null)
+    if [[ "${ORIGIN_URL}" =~ ^https://[^:@/]+:([^@/]+)@ ]]; then
+      ORIGIN_SECRET="${BASH_REMATCH[1]}"
+    fi
+    if git_check_remote_push_access "primary (${ORIGIN_DISPLAY})" "${REPO_DIR}" origin "${BRANCH}" "${ORIGIN_SECRET}"; then
+      echo "$(logts) git_precheck: primary (${ORIGIN_DISPLAY}) repository access OK"
+    else
+      FAILED=1
+    fi
+  fi
+
+  # Secondary repo: GHE_MIRROR_URL, using the GHC GitHub App if configured, otherwise GHC_GITHUB_PAT
+  local MIRROR_URL="${EFFECTIVE_MIRROR_URL%/}"
+  local MIRROR_LABEL="secondary (${MIRROR_URL})"
+  local MIRROR_HOST MIRROR_ORG MIRROR_REPO MIRROR_SECRET MIRROR_AUTH_URL
+  if [[ ! "${MIRROR_URL}" =~ ^https://([^/]+)/([^/]+)/([^/]+)$ ]]; then
+    echo "$(logts) git_precheck: ERROR: ${MIRROR_LABEL} repository access check failed, can not read host/org/repo from GHE_MIRROR_URL"
+    FAILED=1
+  else
+    MIRROR_HOST=${BASH_REMATCH[1]}
+    MIRROR_ORG=${BASH_REMATCH[2]}
+    MIRROR_REPO=${BASH_REMATCH[3]%.git}
+    if [[ -n "${GHC_GITHUB_APP_ID}" && -n "${GHC_GITHUB_APP_PRIVATE_KEY}" ]]; then
+      MIRROR_SECRET=$(github_app_get_token "${MIRROR_HOST}" "${MIRROR_ORG}" "${MIRROR_REPO}" "${GHC_GITHUB_APP_ID}" "${GHC_GITHUB_APP_PRIVATE_KEY}")
+      if [[ -n "${MIRROR_SECRET}" ]]; then
+        MIRROR_AUTH_URL="https://x-access-token:${MIRROR_SECRET}@${MIRROR_HOST}/${MIRROR_ORG}/${MIRROR_REPO}.git"
+      else
+        echo "$(logts) git_precheck: ERROR: ${MIRROR_LABEL} repository access check failed, no GitHub App token (GHC_GITHUB_APP_ID=${GHC_GITHUB_APP_ID})"
+        FAILED=1
+      fi
+    elif [[ -n "${GHC_GITHUB_PAT}" ]]; then
+      MIRROR_SECRET="${GHC_GITHUB_PAT}"
+      MIRROR_AUTH_URL="https://git:${MIRROR_SECRET}@${MIRROR_URL#https://}"
+    else
+      echo "$(logts) git_precheck: ERROR: ${MIRROR_LABEL} repository access check failed, neither the GitHub App (GHC_GITHUB_APP_ID, GHC_GITHUB_APP_PRIVATE_KEY) nor GHC_GITHUB_PAT is set"
+      FAILED=1
+    fi
+
+    if [[ -n "${MIRROR_AUTH_URL}" ]]; then
+      if git_check_remote_push_access "${MIRROR_LABEL}" "${REPO_DIR}" "${MIRROR_AUTH_URL}" "${BRANCH}" "${MIRROR_SECRET}"; then
+        echo "$(logts) git_precheck: ${MIRROR_LABEL} repository access OK"
+      else
+        FAILED=1
+      fi
+    fi
+  fi
+
+  if [[ ${FAILED} -ne 0 ]]; then
+    echo "$(logts) git_precheck: ERROR: repository access validation failed, not pushing to any remote"
+    return 1
+  fi
+  return 0
+}
+
+# Opt-in test hook executed only after validate_gitops_push_access succeeds.
+# Disabled by default: does nothing unless one of the GITOPS_TEST_POST_PRECHECK_* variables is set.
+# Environment variables:
+#   GITOPS_TEST_POST_PRECHECK_DELAY_SECONDS       - positive integer seconds to wait after pre-check succeeds
+#   GITOPS_TEST_POST_PRECHECK_PRIMARY_REMOTE_URL  - URL to set on origin in LOCAL_REPO_DIR after the delay
+#   GITOPS_TEST_POST_PRECHECK_MIRROR_URL          - URL to override GHE_MIRROR_URL in this process after the delay
+# usage: gitops_apply_post_precheck_test_hook LOCAL_REPO_DIR
+function gitops_apply_post_precheck_test_hook() {
+  local REPO_DIR="$1"
+  local DELAY="${GITOPS_TEST_POST_PRECHECK_DELAY_SECONDS:-}"
+  local PRIMARY_URL="${GITOPS_TEST_POST_PRECHECK_PRIMARY_REMOTE_URL:-}"
+  local MIRROR_URL="${GITOPS_TEST_POST_PRECHECK_MIRROR_URL:-}"
+
+  if [[ -z "${DELAY}" && -z "${PRIMARY_URL}" && -z "${MIRROR_URL}" ]]; then
+    return 0
+  fi
+
+  if [[ -n "${DELAY}" ]]; then
+    if [[ "${DELAY}" =~ ^[0-9]+$ ]] && (( DELAY > 0 )); then
+      echo "$(logts) gitops_test_hook: waiting ${DELAY}s after successful pre-check before push"
+      git_retry_sleep "${DELAY}"
+    else
+      echo "$(logts) gitops_test_hook: WARNING: ignoring invalid GITOPS_TEST_POST_PRECHECK_DELAY_SECONDS='${DELAY}'" >&2
+    fi
+  fi
+
+  if [[ -n "${PRIMARY_URL}" ]]; then
+    echo "$(logts) gitops_test_hook: overriding origin remote URL in ${REPO_DIR} for test"
+    git -C "${REPO_DIR}" remote set-url origin "${PRIMARY_URL}"
+  fi
+
+  if [[ -n "${MIRROR_URL}" ]]; then
+    echo "$(logts) gitops_test_hook: overriding GHE_MIRROR_URL for test"
+    export GHE_MIRROR_URL="${MIRROR_URL}"
+  fi
+}
+
+# One attempt at cloning a branch of the target repo into the current directory, run by git_retry_run from
+# clone_target_git_repo. A partial clone left by a failed attempt is removed.
+# usage: git_clone_attempt GITHUB_HOST GITHUB_ORG GITHUB_REPO GIT_BRANCH LOCAL_DIR SSH_PATH
+function git_clone_attempt() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local GIT_BRANCH=$4
+  local LOCAL_DIR=$5
+  local SSH_PATH=$6
+  local CLONE_RC GIT_CREDENTIALS
+
+  if [ "$SSH_PATH" == "false" ]; then
+    echo ""
+    if github_app_enabled; then
+      echo "$(logts) git clone https://x-access-token:****@$GITHUB_HOST/$GITHUB_ORG/$GITHUB_REPO.git -b $GIT_BRANCH"
+    else
+      echo "$(logts) git clone https://git:****@$GITHUB_HOST/$GITHUB_ORG/$GITHUB_REPO.git -b $GIT_BRANCH"
+    fi
+    echo "-------------------------------------------------"
+    GIT_CREDENTIALS=$(github_git_credentials "$GITHUB_HOST" "$GITHUB_ORG" "$GITHUB_REPO")
+    if [[ -z "${GIT_CREDENTIALS}" ]]; then
+      echo "$(logts) git: failed to get credentials for $GITHUB_HOST/$GITHUB_ORG/$GITHUB_REPO"
+      CLONE_RC=1
+    else
+      git_retry_exec git_noprompt clone https://${GIT_CREDENTIALS}@$GITHUB_HOST/$GITHUB_ORG/$GITHUB_REPO.git -b $GIT_BRANCH
+      CLONE_RC=$?
+    fi
+    unset GIT_CREDENTIALS
+  else
+    echo ""
+    echo "$(logts) git -c \"core.sshCommand=ssh -i $SSH_PATH -F /dev/null\" clone git@$GITHUB_HOST:$GITHUB_ORG/$GITHUB_REPO.git -b $GIT_BRANCH"
+    echo "-------------------------------------------------"
+    git_retry_exec git -c "core.sshCommand=ssh -i $SSH_PATH -F /dev/null" clone git@$GITHUB_HOST:$GITHUB_ORG/$GITHUB_REPO.git -b $GIT_BRANCH
+    CLONE_RC=$?
+  fi
+
+  if [[ ${CLONE_RC} -ne 0 ]]; then
+    rm -rf "${LOCAL_DIR}/${GITHUB_REPO}"
+  fi
+  return ${CLONE_RC}
+}
+
+# Clones the target repo into LOCAL_DIR, retrying with exponential backoff on transient errors (see git_retry_run).
+# Exits the shell with 1 if the clone fails, as it always has.
+function clone_target_git_repo() {
+  GITHUB_HOST=$1
+  GITHUB_ORG=$2
+  GITHUB_REPO=$3
+  GIT_BRANCH=$4
+  LOCAL_DIR=$5
+  SSH_PATH=$6
+  CURRENT_DIR=$PWD
+  cd $LOCAL_DIR
+
+  git_retry_run "clone" "https://${GITHUB_HOST}/${GITHUB_ORG}/${GITHUB_REPO}.git" "" -- \
+    git_clone_attempt "$GITHUB_HOST" "$GITHUB_ORG" "$GITHUB_REPO" "$GIT_BRANCH" "$LOCAL_DIR" "$SSH_PATH"
+  if [[ $? -ne 0 ]]; then
+    echo "git: Failed to clone ${GITHUB_REPO} branch ${GIT_BRANCH}, exit with error"
+    exit 1
+  fi
+  cd $PWD
+}
+
+function save_to_target_git_repo() {
+  GITHUB_HOST=$1
+  GITHUB_ORG=$2
+  GITHUB_REPO=$3
+  GIT_BRANCH=$4
+  LOCAL_DIR="$5"
+  COMMIT_MSG="$6"
+
+  CURRENT_DIR=$PWD
+
+  echo "git: Changing to directory $LOCAL_DIR"
+  cd $LOCAL_DIR || exit 1
+
+  echo ""
+  echo "$(logts) git add -v ."
+  echo "-------------------------------------------------"
+  FILES_ADDED_OUTPUT="$(git add -v .)"
+  return_code=$?
+  if [ $return_code -ne 0 ]; then
+    echo "git: Add files failed with error: $return_code"
+    exit $return_code
+  fi
+  export FILES_ADDED=$(echo "$FILES_ADDED_OUTPUT" | awk NF | wc -l | xargs)
+  echo "git: Added ${FILES_ADDED} files"
+
+  if [ "$FILES_ADDED" != "0" ]; then
+    echo ""
+    echo "$(logts) git commit -m \"$COMMIT_MSG\""
+    echo "-------------------------------------------------"
+    git commit -m "$COMMIT_MSG" || exit 1
+
+    # Validate access to the primary and secondary (GHE_MIRROR_URL) repos once, before any push to either
+    if ! validate_gitops_push_access "$PWD" "$GIT_BRANCH"; then
+      echo "git: Pre-push repository access validation failed for branch $GIT_BRANCH, nothing was pushed, exit with error"
+      exit 1
+    fi
+    gitops_apply_post_precheck_test_hook "$PWD"
+
+    # fetch, pull --rebase and push (never --force), retried with exponential backoff, see git_push_branch_with_retry
+    git_push_branch_with_retry "primary push" "$PWD" "$GIT_BRANCH"
+    if [ $? -eq 0 ]; then
+      echo "git: Pushing changes to branch $GIT_BRANCH success"
+      if [[ -n "${GHE_MIRROR_URL}" ]]; then
+        mirror_push_to_secondary_remote "$PWD" "$GIT_BRANCH"
+      fi
+      sleep 10
+    else
+      echo "git: Pushing changes to branch $GIT_BRANCH failed, exit with error"
+      exit 1
+    fi
+  else
+    echo "No changes found so no commit made"
+  fi
+
+  cd $PWD
+}
+
+function remove_git_repo_clone() {
+  CLONE_DIR=$1
+  echo "git: Deleting git clone directory $CLONE_DIR"
+  rm -rf $CLONE_DIR || exit 1
+}
+
+
+
+
+
+function unlock_git_repo() {
+  GIT_LOCK_BRANCH=$1
+  GITOPS_REPO_DIR=$2
+
+  if [[ -d "${GITOPS_REPO_DIR}" ]]; then
+    echo ""
+    echo "$(logts) git push origin --delete ${GIT_LOCK_BRANCH}"
+    echo "-------------------------------------------------"
+    github_refresh_origin_token "${GITOPS_REPO_DIR}" || true
+    git -C "${GITOPS_REPO_DIR}" push origin --delete "${GIT_LOCK_BRANCH}" || exit 1
+
+    echo ""
+    echo "$(logts) rm -rf \"${GITOPS_REPO_DIR}\""
+    echo "-------------------------------------------------"
+    rm -rf "${GITOPS_REPO_DIR}" || exit 1
+  fi
+}
+
+
+
+
+
+function git_lock_branch_name() {
+
+  LOCK_NAME=$1
+  ACCOUNT_ID=$2
+  CLUSTER_ID=$3
+  MAS_INSTANCE_ID=$4
+
+  echo -n "lock.${LOCK_NAME}.${ACCOUNT_ID}.${CLUSTER_ID}"
+  if [[ -n "${MAS_INSTANCE_ID}" ]]; then
+    echo -n ".${MAS_INSTANCE_ID}"
+  fi
+  
+}
+
+
+
+# Clones the target repo and attempts to create a new branch ($GIT_LOCK_BRANCH) on the remote
+# If this lock branch already exists, this means another process is currently making a change and could lead to a merge conflict.
+# This function retries a limited number of times to reaquire the lock branch, and exits if this does not succeed.
+
+# =============================================================================
+# Redis-Based GitOps Functions (New Implementation)
+# =============================================================================
+
+# Helper function to check if there are uncommitted changes in a git repo
+function has_git_changes() {
+  local repo_dir="$1"
+  local git_status=$(git -C "${repo_dir}" status --porcelain=v1 2>/dev/null)
+  
+  if [[ -n "${git_status}" ]]; then
+    return 0  # Has changes
+  else
+    return 1  # No changes
+  fi
+}
+
+# Clone and modify GitOps repo with Redis-based locking
+# This function replaces the Git-based locking approach with Redis distributed locking
+# 
+# Parameters:
+#   $1 - GITHUB_HOST
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - GIT_BRANCH
+#   $5 - LOCAL_DIR
+#   $6 - SSH_PATH
+#   $7 - LOCK_NAME (used to generate Redis lock key)
+#   $8 - APPLY_CHANGES_CALLBACK (function to call to apply changes)
+#   $9 - GIT_COMMIT_MSG
+#   $10 - RETURNVARNAME_MODIFIED (optional variable name to store whether changes were made)
+#
+# Returns: 0 on success, 1 on failure
+function clone_and_modify_with_redis_lock() {
+  local GITHUB_HOST="$1"
+  local GITHUB_ORG="$2"
+  local GITHUB_REPO="$3"
+  local GIT_BRANCH="$4"
+  local LOCAL_DIR="$5"
+  local SSH_PATH="$6"
+  local LOCK_NAME="$7"
+  local APPLY_CHANGES_CALLBACK="$8"
+  local GIT_COMMIT_MSG="$9"
+  local RETURNVARNAME_MODIFIED="${10}"
+  
+  local GITOPS_REPO_DIR="${LOCAL_DIR}/${GITHUB_REPO}"
+  
+  # Use same lock naming convention as Git-based locking for consistency
+  # Format: lock.<operation-type>.<account>.<cluster>.<instance>
+  # This allows different operations on different config types to run concurrently
+  local REDIS_LOCK_KEY="lock.${LOCK_NAME}"
+  local REDIS_LOCK_VALUE=""
+  
+  # Step 1: Acquire Redis lock
+  if ! redis_acquire_lock "${REDIS_LOCK_KEY}" REDIS_LOCK_VALUE; then
+    echo "$(logts) Failed to acquire Redis lock"
+    return 1
+  fi
+  
+  # Register trap to release lock on exit (including errors and interrupts)
+  # Use || true to prevent trap from causing script failure if lock already released
+  trap "redis_release_lock '${REDIS_LOCK_KEY}' '${REDIS_LOCK_VALUE}' || true" EXIT INT TERM
+  
+  # Step 2: Clone the repository (safe - we have the lock)
+  echo ""
+  echo "$(logts) Cloning repository (lock acquired)"
+  clone_target_git_repo "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}" \
+    "${GIT_BRANCH}" "${LOCAL_DIR}" "${SSH_PATH}"
+  
+  # Step 3: Apply changes ONCE (safe - we have the lock)
+  echo ""
+  echo "$(logts) Applying changes via callback: ${APPLY_CHANGES_CALLBACK}"
+  echo "-------------------------------------------------"
+  if ! ${APPLY_CHANGES_CALLBACK} "${GITOPS_REPO_DIR}"; then
+    echo "$(logts) Apply changes callback failed"
+    rm -rf "${GITOPS_REPO_DIR}"
+    redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+    trap - EXIT INT TERM
+    return 1
+  fi
+  
+  # Step 4: Check if changes exist
+  echo ""
+  echo "$(logts) Checking for changes"
+  echo "-------------------------------------------------"
+  
+  if ! has_git_changes "${GITOPS_REPO_DIR}"; then
+    echo "$(logts) No changes detected - skipping Git push"
+    
+    if [[ -n "${RETURNVARNAME_MODIFIED}" ]]; then
+      local -n RETURNVAR_MODIFIED="${RETURNVARNAME_MODIFIED}"
+      RETURNVAR_MODIFIED=0
+    fi
+    
+    rm -rf "${GITOPS_REPO_DIR}"
+    redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+    
+    # Clear the EXIT trap before returning to prevent it from firing
+    trap - EXIT INT TERM
+    
+    echo ""
+    echo "$(logts) clone_and_modify_with_redis_lock: success (no changes)"
+    echo "================================================="
+    return 0
+  fi
+  
+  echo "$(logts) Changes detected - proceeding with Git push"
+  
+  if [[ -n "${RETURNVARNAME_MODIFIED}" ]]; then
+    local -n RETURNVAR_MODIFIED="${RETURNVARNAME_MODIFIED}"
+    RETURNVAR_MODIFIED=1
+  fi
+  
+  # Step 5: Commit and push changes to Git (no lock branch needed!)
+  echo ""
+  echo "$(logts) git add -v ."
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" add -v . || {
+    echo "$(logts) git add failed"
+    rm -rf "${GITOPS_REPO_DIR}"
+    redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+    trap - EXIT INT TERM
+    return 1
+  }
+  
+  echo ""
+  echo "$(logts) git commit -m '${GIT_COMMIT_MSG}'"
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" commit -m "${GIT_COMMIT_MSG}"
+  
+  local COMMIT_RC=$?
+  echo "$(logts) commit returned ${COMMIT_RC}"
+  
+  # Handle git commit return codes:
+  # 0 = success (changes committed)
+  # 1 = nothing to commit (working tree clean) - this is OK
+  # other = actual error
+  if [[ ${COMMIT_RC} -ne 0 && ${COMMIT_RC} -ne 1 ]]; then
+    echo "$(logts) git commit failed with exit code ${COMMIT_RC}"
+    rm -rf "${GITOPS_REPO_DIR}"
+    redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+    trap - EXIT INT TERM
+    return 1
+  fi
+  
+  # If nothing to commit (RC=1), treat as no changes scenario
+  if [[ ${COMMIT_RC} -eq 1 ]]; then
+    echo "$(logts) Nothing to commit - treating as no changes"
+    
+    if [[ -n "${RETURNVARNAME_MODIFIED}" ]]; then
+      local -n RETURNVAR_MODIFIED="${RETURNVARNAME_MODIFIED}"
+      RETURNVAR_MODIFIED=0
+    fi
+    
+    rm -rf "${GITOPS_REPO_DIR}"
+    redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+    trap - EXIT INT TERM
+    
+    echo ""
+    echo "$(logts) clone_and_modify_with_redis_lock: success (no changes)"
+    echo "================================================="
+    return 0
+  fi
+  
+  # Step 6: Push with retries (in case of concurrent pushes from different lock keys)
+  echo ""
+  echo "$(logts) Pushing changes to ${GIT_BRANCH}"
+  if ! git_push_with_retries "${GITHUB_REPO}" "${GIT_BRANCH}" "${LOCAL_DIR}"; then
+    echo "$(logts) git push failed"
+    rm -rf "${GITOPS_REPO_DIR}"
+    redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+    trap - EXIT INT TERM
+    return 1
+  fi
+  
+  # Step 7: Cleanup and release lock
+  rm -rf "${GITOPS_REPO_DIR}"
+  redis_release_lock "${REDIS_LOCK_KEY}" "${REDIS_LOCK_VALUE}" || true
+  
+  # Clear the EXIT trap before returning
+  trap - EXIT INT TERM
+  
+  echo ""
+  echo "$(logts) clone_and_modify_with_redis_lock: success (changes pushed)"
+  echo "================================================="
+  return 0
+}
+
+# Wrapper function that chooses between Redis and Git locking based on configuration
+# This allows gradual migration and fallback capability
+#
+# Parameters: Same as clone_and_lock_target_git_repo but with additional callback parameter
+#   $1 - GITHUB_HOST
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - GIT_BRANCH
+#   $5 - LOCAL_DIR
+#   $6 - SSH_PATH
+#   $7 - LOCK_NAME (for Redis) or GIT_LOCK_BRANCH (for Git)
+#   $8 - APPLY_CHANGES_CALLBACK (function to apply changes)
+#   $9 - GIT_COMMIT_MSG
+#   $10 - RETURNVARNAME_MODIFIED (optional)
+#
+# Environment variables:
+#   GITOPS_USE_REDIS_LOCKING - Set to "true" to use Redis, "false" for Git (default: false)
+#
+function gitops_lock_and_modify() {
+  local GITHUB_HOST="$1"
+  local GITHUB_ORG="$2"
+  local GITHUB_REPO="$3"
+  local GIT_BRANCH="$4"
+  local LOCAL_DIR="$5"
+  local SSH_PATH="$6"
+  local LOCK_IDENTIFIER="$7"
+  local APPLY_CHANGES_CALLBACK="$8"
+  local GIT_COMMIT_MSG="$9"
+  local RETURNVARNAME_MODIFIED="${10}"
+
+  echo ""
+  echo "$(logts) gitops_lock_and_modify"
+  echo "================================================="
+  
+  # Check if Redis locking is enabled and available
+  if [[ "${GITOPS_USE_REDIS_LOCKING}" == "true" ]]; then
+    echo "$(logts) Redis locking enabled, checking availability..."
+    
+    if redis_available; then
+      echo "$(logts) ✓ Redis is available and accessible"
+      echo "$(logts) Using Redis-based distributed locking"
+      clone_and_modify_with_redis_lock "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}" \
+        "${GIT_BRANCH}" "${LOCAL_DIR}" "${SSH_PATH}" "${LOCK_IDENTIFIER}" \
+        "${APPLY_CHANGES_CALLBACK}" "${GIT_COMMIT_MSG}" "${RETURNVARNAME_MODIFIED}"
+      return $?
+    else
+      echo "$(logts) ✗ ERROR: Redis locking is enabled (GITOPS_USE_REDIS_LOCKING=true) but Redis is not available"
+      echo "$(logts) Please ensure Redis is properly configured or set GITOPS_USE_REDIS_LOCKING=false to use Git-based locking"
+      return 1
+    fi
+  else
+    echo "$(logts) Redis locking disabled via GITOPS_USE_REDIS_LOCKING=false"
+  fi
+  
+  # Fallback to Git-based locking
+  echo "$(logts) Using Git-based locking (legacy)"
+  
+  local GITOPS_REPO_DIR="${LOCAL_DIR}/${GITHUB_REPO}"
+  
+  # Acquire Git lock
+  echo ""
+  echo "$(logts) Acquiring Git lock..."
+  clone_and_lock_target_git_repo "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}" \
+    "${GIT_BRANCH}" "${LOCAL_DIR}" "${SSH_PATH}" "${LOCK_IDENTIFIER}"
+  
+  if [[ $? -ne 0 ]]; then
+    echo "$(logts) ERROR: Failed to acquire Git lock"
+    return 1
+  fi
+  
+  echo "$(logts) ✓ Git lock acquired successfully"
+  
+  # Apply changes
+  echo ""
+  echo "$(logts) Applying changes via callback: ${APPLY_CHANGES_CALLBACK}"
+  echo "================================================="
+  if ! ${APPLY_CHANGES_CALLBACK} "${GITOPS_REPO_DIR}"; then
+    echo "$(logts) ERROR: Apply changes callback failed"
+    # Cleanup will be handled by the exit trap set in clone_and_lock_target_git_repo
+    return 1
+  fi
+  
+  echo "$(logts) ✓ Changes applied successfully"
+  
+  # Save and unlock
+  echo ""
+  echo "$(logts) Saving changes and releasing Git lock..."
+  echo "================================================="
+  save_and_unlock_target_git_repo "${GITHUB_REPO}" "${GIT_BRANCH}" "${LOCAL_DIR}" \
+    "${GIT_COMMIT_MSG}" "${LOCK_IDENTIFIER}" "${RETURNVARNAME_MODIFIED}"
+  
+  local save_rc=$?
+  if [[ ${save_rc} -ne 0 ]]; then
+    echo "$(logts) ERROR: Failed to save and unlock Git repo"
+    return 1
+  fi
+  
+  echo ""
+  echo "$(logts) gitops_lock_and_modify: success"
+  echo "================================================="
+  return 0
+}
+
+# In this way, we guarantee sequentual execution order across any script that shares the same $GIT_LOCK_BRANCH name.
+# If the function successfully acquires the lock branch, it registers git_lock_branch_name as an exit trap, to ensure we do not
+# leave the lock branch in place (which would permanently block any other invokations of this function with the same GIT_LOCK_BRANCH.
+# For consistency, it is recommended to use the git_lock_branch_name function above to generate GIT_LOCK_BRANCH, i.e.
+#   GIT_LOCK_BRANCH=$(git_lock_branch_name "${LOCK_NAME}" ${ACCOUNT_ID} "${CLUSTER_ID}" "${MAS_INSTANCE_ID}")
+# In order to commit and push at the end of any script that uses this function, use save_and_unlock_target_git_repo. 
+function clone_and_lock_target_git_repo() {
+
+  GITHUB_HOST=$1
+  GITHUB_ORG=$2
+  GITHUB_REPO=$3
+  GIT_BRANCH=$4
+  LOCAL_DIR=$5
+  SSH_PATH=$6
+  GIT_LOCK_BRANCH=$7
+
+  RETRIES=${8:-100}
+  RETRY_DELAY_SECONDS=${8:-20}
+
+  GITOPS_REPO_DIR="${LOCAL_DIR}/${GITHUB_REPO}"
+  LOCKFILE_NAME='.lock'
+
+  for (( c=1; c<="${RETRIES}"; c++ )); do
+    echo ""
+    echo "clone_and_lock_git_repo: attempt ${c} of ${RETRIES}"
+    echo "================================================="
+
+    # Remove any clones created by prior attempts
+    rm -rf "${GITOPS_REPO_DIR}"
+
+    clone_target_git_repo "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}" "${GIT_BRANCH}" "${LOCAL_DIR}" "${SSH_PATH}"
+
+    # If the lock branch exists currently on the remote, retry after a delay
+    echo
+    echo "$(logts) git ls-remote --heads origin ${GIT_LOCK_BRANCH}"
+    echo "-------------------------------------------------"
+    github_refresh_origin_token "${GITOPS_REPO_DIR}" || true
+    LS_REMOTE_STDOUT=$(git -C "${GITOPS_REPO_DIR}" ls-remote --heads origin ${GIT_LOCK_BRANCH})
+    if [[ -n "${LS_REMOTE_STDOUT}"  ]]; then
+      echo "Lock branch ${GIT_LOCK_BRANCH} currently in use by another process, retry in ${RETRY_DELAY_SECONDS}s"
+      echo "..."
+      sleep ${RETRY_DELAY_SECONDS}
+      continue
+    fi
+    # NOTE: >1 invokation may pass the initial "git ls-remote" check above
+    # because of the non-zero delay between this call and the subsequent git push that creates the branch
+    # The "git ls-remote" check is NOT DEFINITIVE, it is merely an optimization to avoid doing unnecessary work where
+    # there is sufficient desynchronization between parallel runs of this script
+
+    # Create the lock branch locally
+    echo
+    echo "$(logts) git checkout -b ${GIT_LOCK_BRANCH}"
+    echo "-------------------------------------------------"
+    git -C "${GITOPS_REPO_DIR}" checkout -b "${GIT_LOCK_BRANCH}"
+
+    # To definitively acquire the "lock", we attempt to create, commit and push a temporary "lock file";
+    # This will mean that, amongst n processes running in parallel and in sync (i.e. where all processes have passed the initial git ls-remote check),
+    # at most 1 process will be able to successfully perform the push below.
+
+    # Additionally, we need to ensure the commit hash generated by git is unique amongst all concurrent processes competing for the lock.
+    # The commit hash is generated from tree hash (e.g. file content), parent commit hash, committer information, commit message and timestamp (with second-level precision).
+
+    # It's entirely possible that these could all be the same across 2 or more competing processes. If this happens, 2 or more processes may successfully
+    # execute the push below. 
+    # One process will create the branch (reporting "[new branch]"), the others will see that the remote has the same commit hashes in its history and will just report "Everything up-to-date".
+
+    # If this happens, 2 or more competing processes will have successfully acquired the lock, which defeats the point of the lock and will likely result
+    # in an unresolvable merge conflict in one or more of the competing processes when they attempt to merge their updates to GIT_BRANCH.
+
+    # To fix this, we need to ensure each process generates a unique commmit hash. The easiest way to do this (without requiring additional parameters)
+    # is to stick a UUID in the lockfile. This will result in a different tree hash and thus overall commit hash in all competing processes.
+    cat /proc/sys/kernel/random/uuid > "${GITOPS_REPO_DIR}/${LOCKFILE_NAME}"
+    echo ""
+    echo "Created ${GITOPS_REPO_DIR}/${LOCKFILE_NAME} with content:"
+    cat "${GITOPS_REPO_DIR}/${LOCKFILE_NAME}"
+
+    echo
+    echo "$(logts) git add ${LOCKFILE_NAME}"
+    echo "-------------------------------------------------"
+    git -C "${GITOPS_REPO_DIR}" add ${LOCKFILE_NAME}
+
+    echo
+    echo "$(logts) git commit -m 'Acquire lock branch'"
+    echo "-------------------------------------------------"
+    git -C "${GITOPS_REPO_DIR}" commit -m 'Acquire lock branch'
+
+    echo
+    echo "$(logts) git push --atomic -u origin ${GIT_LOCK_BRANCH}"
+    echo "-------------------------------------------------"
+    github_refresh_origin_token "${GITOPS_REPO_DIR}" || true
+    git -C "${GITOPS_REPO_DIR}" push --atomic -u origin "${GIT_LOCK_BRANCH}"
+    GIT_PUSH_RC=$?
+
+    if [ "${GIT_PUSH_RC}" == "0" ]; then
+      # Now we've created the remote lock branch, we are blocking any other invokations of this script
+      # Register an exit trap to ensure we delete the remote branch whatever happens
+      trap "unlock_git_repo ${GIT_LOCK_BRANCH} ${GITOPS_REPO_DIR}" EXIT
+
+      echo ""
+      echo "acquired lock on branch ${GIT_LOCK_BRANCH}; ensuring that we have the latest from ${GIT_BRANCH}..."
+      
+      # It's possible that *conflicting* commits (i.e. from another run sharing the same GIT_LOCK_BRANCH)
+      # have been made to GIT_BRANCH between cloning GIT_BRANCH here (clone_target_git_repo call above) 
+      # and successfully acquiring GIT_LOCK_BRANCH
+      
+      # The sequence of events that hit this race condition are as follows:
+      # - this process clones GIT_BRANCH that has commits up to X
+      # - another process with the same GIT_LOCK_BRANCH pushes commit Y to GIT_BRANCH and deletes the GIT_LOCK_BRANCH
+      # - this process successfully acquires GIT_LOCK_BRANCH and so proceeds
+      # - but the version of GIT_BRANCH cloned in this process does not have commit Y in it, so the GIT_LOCK_BRANCH does not include Y
+
+      # because Y (in this case) originates from a process sharing GIT_LOCK_BRANCH, it's likely that it affects the same
+      # file that this process is about to update and so is likely to lead to an unresolvable merge conflict when we attempt to
+      # merge GIT_LOCK_BRANCH updates back into GIT_BRANCH in the save_and_unlock_target_git_repo call at the end
+
+      # So, now we've acquired GIT_LOCK_BRANCH (thus ensuring no further conflicting commits can be made to master),
+      # we need to ensure we are basing our changes on the latest version of GIT_BRANCH.
+
+      # This is acheived by rebasing GIT_LOCK_BRANCH on GIT_BRANCH then forcing the remote lock branch to line up using a --force push
+      # NOTE: --force is safe here since we are the sole current "owners" of GIT_LOCK_BRANCH
+      # so any commits made to GIT_LOCK_BRANCH by any other concurrent processes can be disregarded
+
+      # NOTE: of course other processes could be making other commits to git at any time during execution of this process.
+      # this is fine since they *must* be from processes that do not share GIT_LOCK_BRANCH, so will not affect
+      # the same files updated by this process and so will be auto-mergable.
+
+      echo
+      echo "$(logts) git pull origin $GIT_BRANCH --rebase"
+      echo "-------------------------------------------------"
+      github_refresh_origin_token "${GITOPS_REPO_DIR}" || true
+      git -C "${GITOPS_REPO_DIR}" pull origin $GIT_BRANCH --rebase || exit 1
+
+      echo
+      echo "$(logts) git push --force -u origin ${GIT_LOCK_BRANCH}"
+      echo "-------------------------------------------------"
+      git -C "${GITOPS_REPO_DIR}" push --force -u "origin" "${GIT_LOCK_BRANCH}"
+      echo "================================================="
+
+      return 0
+    fi 
+
+    echo ""
+    echo "failed to acquire Lock branch ${GIT_LOCK_BRANCH}, retry in ${RETRY_DELAY_SECONDS}s"
+    echo "..."
+    sleep ${RETRY_DELAY_SECONDS}
+
+  done
+
+  echo "clone_and_lock_git_repo: non-recoverable failure"
+  echo "================================================="
+  return 1
+
+}
+
+
+# rebases then attempts to push the git repo
+# if the push fails, the fetch, rebase and push will be retried up to RETRIES times (see git_push_branch_with_retry)
+# non-fast-forward rejections are retried after RETRY_DELAY_SECONDS, transient network errors with exponential backoff
+# starting at RETRY_DELAY_SECONDS, and permanent errors (authentication, permission, bad URL) are not retried
+# the retry logic is there in case another process pushes a commit to the repo in between the rebase and push, causing errors like this:
+#    ! [rejected]        master -> master (fetch first)
+#    ! [remote rejected] master -> master (cannot lock ref 'refs/heads/master': is at x but expected y)
+# RETRIES (4th argument) and RETRY_DELAY_SECONDS (5th argument) override GITOPS_GIT_RETRY_MAX_ATTEMPTS and
+# GITOPS_GIT_RETRY_INITIAL_DELAY, which override the defaults of 20 attempts and 10s
+# if the origin token can not be refreshed, the push goes on with the existing remote URL (as it always did)
+# returns 0 on success, 1 if the push failed, 2 if the pre-push access validation failed (nothing was pushed)
+function git_push_with_retries {
+  GITHUB_REPO="$1"
+  GIT_BRANCH="$2"
+  LOCAL_DIR="$3"
+  # Precedence: positional argument > GITOPS_GIT_RETRY_* environment variable > default (20 attempts, 10s initial delay)
+  RETRIES=${4:-$(git_retry_int GITOPS_GIT_RETRY_MAX_ATTEMPTS 20)}
+  RETRY_DELAY_SECONDS=${5:-$(git_retry_int GITOPS_GIT_RETRY_INITIAL_DELAY 10)}
+
+  GITOPS_REPO_DIR="${LOCAL_DIR}/${GITHUB_REPO}"
+
+  # Validate access to the primary and secondary (GHE_MIRROR_URL) repos once, before any push to either.
+  # Returns 2 when the validation fails so callers can tell nothing was pushed.
+  if ! validate_gitops_push_access "${GITOPS_REPO_DIR}" "${GIT_BRANCH}"; then
+    echo ""
+    echo "git_push_with_retries: pre-push repository access validation failed, nothing was pushed"
+    echo "================================================="
+    return 2
+  fi
+  gitops_apply_post_precheck_test_hook "${GITOPS_REPO_DIR}"
+
+  GITOPS_GIT_RETRY_MAX_ATTEMPTS="${RETRIES}" GITOPS_GIT_RETRY_INITIAL_DELAY="${RETRY_DELAY_SECONDS}" \
+    git_push_branch_with_retry "primary push" "${GITOPS_REPO_DIR}" "${GIT_BRANCH}" origin "" "" continue
+  local rc=$?
+  if [[ $rc -eq 0 ]]; then
+    echo ""
+    echo "git_push_with_retries: success"
+    echo "================================================="
+    if [[ -n "${GHE_MIRROR_URL}" ]]; then
+      mirror_push_to_secondary_remote "${GITOPS_REPO_DIR}" "${GIT_BRANCH}"
+    fi
+    return 0
+  fi
+
+  echo ""
+  echo "git_push_with_retries: non-recoverable failure"
+  echo "================================================="
+  return 1
+}
+
+
+# Intended to be called at the end of a script that uses the clone_and_lock_target_git_repo function above
+# after modifications to config files have been applied to the local clone
+# This pushes the changes to the lock branch (GIT_LOCK_BRANCH), and squash merges them to the main branch (GIT_BRANCH)
+# If RETURNVARNAME_MODIFIED is passed a variable name, that variable will be set to 1 if there are changes in GIT_LOCK_BRANCH that are not in GIT_BRANCH, or 0 otherwise
+# Example usage:
+#   save_and_unlock_target_git_repo "${GITHUB_REPO}" "${GIT_BRANCH}" "${GITOPS_WORKING_DIR}" "${GIT_COMMIT_MSG}" "${GIT_LOCK_BRANCH}" WAS_MODIFIED
+#   if [[ "${WAS_MODIFIED}" == "1" ]]; then
+#     echo "Configuration was modified"
+#   fi
+function save_and_unlock_target_git_repo {
+  echo
+  echo "save_and_unlock_target_git_repo"
+  echo "================================================="
+  GITHUB_REPO="$1"
+  GIT_BRANCH="$2"
+  LOCAL_DIR="$3"
+  COMMIT_MSG="$4"
+  GIT_LOCK_BRANCH="$5"
+  RETURNVARNAME_MODIFIED="$6"
+
+  LOCKFILE_NAME='.lock'
+  GITOPS_REPO_DIR="${LOCAL_DIR}/${GITHUB_REPO}"
+
+  # Delete the .lock file
+  rm -rf "${GITOPS_REPO_DIR}/${LOCKFILE_NAME}"
+
+  # commit and push all changes
+  echo
+  echo "$(logts) git add -v ."
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" add -v . || exit 1
+
+  echo
+  echo "$(logts) git commit -m ${GIT_COMMIT_MSG}"
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" commit -m "${GIT_COMMIT_MSG}"
+  
+  export RC=$?
+  echo "commit returned $RC"
+  if [ $RC -ne 0 -a $RC -ne 1 ]; then
+    echo "exit $RC"
+    exit $RC
+  fi
+
+  echo
+  echo "$(logts) git push -u origin ${GIT_LOCK_BRANCH}"
+  echo "-------------------------------------------------"
+  github_refresh_origin_token "${GITOPS_REPO_DIR}" || exit 1
+  git -C "${GITOPS_REPO_DIR}" push -u origin "${GIT_LOCK_BRANCH}" || exit 1
+
+  # Merge back to master
+  echo
+  echo "$(logts) git switch ${GIT_BRANCH}"
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" switch "${GIT_BRANCH}" || exit 1
+
+  echo
+  echo "$(logts) git pull origin $GIT_BRANCH --rebase"
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" pull origin $GIT_BRANCH --rebase || exit 1
+
+  echo
+  echo "$(logts) git merge --squash ${GIT_LOCK_BRANCH}"
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" merge --squash "${GIT_LOCK_BRANCH}" || exit 1
+
+
+  if [[ -n "${RETURNVARNAME_MODIFIED}" ]]; then
+    local -n RETURNVAR_MODIFIED="${RETURNVARNAME_MODIFIED}"
+    local GIT_STATUS=$(git -C "${GITOPS_REPO_DIR}" status --porcelain=v1)
+    if [[ -n "$GIT_STATUS" ]]; then
+      RETURNVAR_MODIFIED=1
+    else
+      RETURNVAR_MODIFIED=0
+    fi
+  fi
+
+  echo
+  echo "$(logts) git commit -m ${GIT_COMMIT_MSG}"
+  echo "-------------------------------------------------"
+  git -C "${GITOPS_REPO_DIR}" commit -m "${GIT_COMMIT_MSG}" 
+
+  export RC=$?
+  echo "commit returned $RC"
+  if [ $RC -ne 0 -a $RC -ne 1 ]; then
+    echo exit $RC
+    exit $RC
+  fi
+
+  git_push_with_retries "${GITHUB_REPO}" "${GIT_BRANCH}" "${LOCAL_DIR}"
+  PUSH_RC=$?
+  if [[ ${PUSH_RC} -eq 2 ]]; then
+    # Pre-push access validation failed and nothing was pushed, fail instead of continuing (exit trap unlocks the repo)
+    exit ${PUSH_RC}
+  fi
+
+
+  # unlock_git_repo exit trap function registered in clone_and_lock_target_git_repo
+  # takes care of deleting remote branch and local clone
+  # we'll do it here too anyway just to be sure
+  # (note since this will also delete the repo dir from the system, when the exit trap reruns this script
+  # it won't repeat the branch delete (which could cause problems since another process could have since re-created the lock branch))
+  unlock_git_repo "${GIT_LOCK_BRANCH}" "${GITOPS_REPO_DIR}"
+
+
+  echo
+  echo "save_and_unlock_target_git_repo: success"
+  echo "================================================="
+
+}
+
+
+function argocd_login() {
+  retries=${1:-20}
+  interval=${2:-30}
+  index=0
+  echo "argo:argocd_login : Logging into ArgoCD ..."
+  while true; do
+    if [ -z $ARGOCD_URL ] || [ -z $ARGOCD_USERNAME ] || [ -z $ARGOCD_PASSWORD ]; then
+      echo "argo:argocd_login : ARGOCD_URL, ARGOCD_USERNAME and ARGOCD_PASSWORD environment variables must be set"
+      exit 1
+    fi
+    echo "argo:argocd_login : ARGOCD_URL=$ARGOCD_URL ARGOCD_USERNAME=$ARGOCD_USERNAME ARGOCD_PASSWORD=${ARGOCD_PASSWORD:0:8}<snip> ..."
+    argocd login $ARGOCD_URL --username $ARGOCD_USERNAME --password $ARGOCD_PASSWORD --insecure --skip-test-tls --grpc-web
+    return_code=$?
+    echo "argo:argocd_login : return_code=$return_code"
+
+    if [ $return_code -eq 0 ]; then
+      echo "argo:argocd_login : ArgoCD login success"
+      break
+    fi
+
+    if [[ ${index} -eq ${retries} ]]; then
+      echo "argo:argocd_login : Timeout argocd_login failed, exit with error"
+      exit 1
+    fi
+    sleep $interval
+    ((index++))
+  done
+}
+
+
+function argocd_sync(){
+  APP_NAME=$1
+  SYNC_MODE=${2:-app}  # Default to 'app' mode, can be 'label'
+  
+  echo
+  if [[ "$SYNC_MODE" == "label" ]]; then
+    echo "Force Applications with label app.kubernetes.io/instance=$APP_NAME to Sync ..."
+    argocd app list -l app.kubernetes.io/instance=$APP_NAME -o name | xargs -n1 argocd app sync --timeout 30 --assumeYes --grpc-web || true
+    RC=$?
+    echo "ArgoCD response for Force Applications with label to Sync: $RC"
+  else
+    echo "Force Application $APP_NAME to Sync ..."
+    argocd app sync $APP_NAME --force --timeout 30 --assumeYes --grpc-web
+    RC=$?
+    echo "ArgoCD response for Force Application $APP_NAME to Sync: $RC"
+  fi
+}
+
+function argocd_prune_sync(){
+  APP_NAME=$1
+  echo "Force Application $APP_NAME to Sync with --prune ..."
+  argocd app sync $APP_NAME --prune --grpc-web
+  RC=$?
+  echo "ArgoCD response for Force Application $APP_NAME to Sync with --prune: $RC"
+}
+
+function argocd_hard_refresh(){
+  APP_NAME=$1
+  echo "Force Application $APP_NAME to hard refresh ..."
+  argocd app get $APP_NAME --hard-refresh --grpc-web
+  RC=$?
+  echo "ArgoCD response for Force Application $APP_NAME to hard refresh: $RC"
+}
+
+function check_argo_app_deleted(){
+  APPLICATION=$1
+  PROJECT=$2
+  WAIT_PERIOD=0
+  echo "argo: Checking if $APPLICATION in project $PROJECT is deleted."
+  while true; do
+    APP=$(argocd app list -p $PROJECT -o json 2> /dev/null | jq -r ".[] | select(.metadata.name == \"$APPLICATION\")")
+    if [ -z "$APP" ]; then
+      echo "Application deleted"
+      break
+    else
+      echo "Application $APPLICATION still found, Waiting 30s before checking application again"
+      sleep 30
+      WAIT_PERIOD=$(($WAIT_PERIOD+30))
+    fi
+  done
+}
+
+
+# Fetches URL for cluster with cluster id supplied in the first param (e.g. "mas-c6") and sets it as the value of the variable named in the second param
+# exit 1 if something goes wrong
+# Example usage:
+#   export CLUSTER_URL
+#   argocd_get_cluster_url "${CLUSTER_ID}" "CLUSTER_URL"
+#   echo "Cluster URL: ${CLUSTER_URL}"
+function argocd_get_cluster_url(){
+  local _CLUSTER_ID=$1
+  local _CLUSTER_URL=$(argocd cluster get ${_CLUSTER_ID} -o server)
+
+  # can't check RC of the call inside $(), so we'll have to make do with checking for empty output instead
+   if [ -z "${_CLUSTER_URL}" ]; then
+    echo "Failed to get URL for cluster ${_CLUSTER_ID} from ArgoCD"
+    exit 1
+   fi
+
+   eval "$2=${_CLUSTER_URL}"
+
+}
+
+
+
+function check_argo_app_synced() {
+  APPLICATION=$1
+  CLUSTER_WATCHER=$2
+  NAMESPACE=$3
+  SYNC_MODE=${4:-app}  # Default to 'app' mode, can be 'label'
+  COUNT=0
+  echo "argo:check_argo_app_synced : APPLICATION=$APPLICATION CLUSTER_WATCHER=$CLUSTER_WATCHER NAMESPACE=$NAMESPACE SYNC_MODE=$SYNC_MODE"
+  while true; do
+    echo "argo:check_argo_app_synced : Checking sync status for $APPLICATION"
+    APP_RES_YAML=$(argocd app get $APPLICATION -o json 2> /dev/null)
+    SYNC_STATUS=$(echo $APP_RES_YAML | jq -r .status.sync.status)
+
+    # We also check phase is "Succeeded" (not e.g. "Running") to ensure we wait for any post-sync hooks to complete
+    PHASE=$(echo $APP_RES_YAML | jq -r .status.operationState.phase)
+
+    echo "argo:check_argo_app_synced : SYNC_STATUS=$SYNC_STATUS PHASE=${PHASE}"
+    if [[ "$SYNC_STATUS" == "Synced" && "${PHASE}" == "Succeeded" ]]; then
+      echo "Sync Status is Synced and Phase is Succeeded"
+      break
+    else
+      ((COUNT++))
+      echo "argo:check_argo_app_synced : Sync Status is $SYNC_STATUS, Phase is ${PHASE}. Waiting 30s before checking status and phase again - $COUNT"
+      if ! (( $COUNT % 5 )) ; then
+        if [[ -n "$CLUSTER_WATCHER" ]]; then
+          argocd_sync $CLUSTER_WATCHER "$SYNC_MODE"
+        fi
+        argocd_sync $APPLICATION "$SYNC_MODE"
+      fi
+      sleep 30
+    fi
+  done
+}
+
+
+function check_argo_app_healthy() {
+  APPLICATION=$1
+  MAX_CHECKS=$2
+  COUNT=0
+  while true; do
+    if [[ -n "$MAX_CHECKS" ]]; then
+      echo "argo:check_argo_app_healthy : Checking health status for $APPLICATION up to $MAX_CHECKS times"
+    else
+      echo "argo:check_argo_app_healthy : Checking health status for $APPLICATION with no timeout"
+    fi
+    HEALTH_STATUS=$(argocd app get $APPLICATION -o json 2> /dev/null | jq -r .status.health.status)
+    if [ "$HEALTH_STATUS" == "Healthy" ]; then
+      echo "Health Status is Healthy"
+      break
+    else
+      ((COUNT++))
+      echo "argo:check_argo_app_healthy : Health Status is $HEALTH_STATUS, Waiting 30s before checking status again - $COUNT"
+      sleep 30
+      if [[ -n "$MAX_CHECKS" ]]; then
+        if [[ $COUNT -eq $MAX_CHECKS ]]; then
+          echo "argo:check_argo_app_healthy : App not healthy after $MAX_CHECKS checks, exiting"
+          exit 1
+        fi
+      fi
+    fi
+  done
+}
+
+function validate_app_name(){
+  APPLICATION=$1
+
+  if [[ ${#APPLICATION} -gt 63 ]]; then
+    echo "Application name cannot be longer than 63 characters: $APPLICATION"
+    exit 1
+  fi
+}
+
+# Look for storage class names matching "generated(<type>)" where <type> is a string
+# If it matches, return "<type>" or "" otherwise (used to indicate that no match was found).
+# E.g. "generated(efs)" returns "efs". "gp3" returns ""
+function parse_storage_class_name() {
+  INPUT_STORAGE_CLASS_NAME="$1"
+  if [[ "$INPUT_STORAGE_CLASS_NAME" =~ generated\((.*)\) ]]; then
+    echo "${BASH_REMATCH[1]}"
+  fi
+  echo ""
+}
+
+# If the first parameter matches a "generated(<type>)" directive (see parse_storage_class_name() above),
+# this will return a suitable name containing necessary delimiters for a K8S storage class resource.
+# The name is built dynamically based on which parameters are provided:
+# ${STORAGE_CLASS_TYPE}-${CLUSTER_ID}[-${MAS_INSTANCE_ID}][-${MAS_APP_ID}][-${DEPENDENCY}]
+#
+# Examples:
+#   All params: "efs-noble5-inst1-manage-db2"
+#   No MAS params: "efs-noble5"
+#   Only instance: "efs-noble5-inst1"
+#
+# For efs (i.e. "generated(efs)"), the output of this function is also used in generate_storage_class_def() (below) to lookup
+# an EFS instance in AWS by its CreationToken.
+#
+# Resulting name must not be longer than 64 characters (due to CreationToken field length restrictions):
+#   STORAGE_CLASS_TYPE: 6 chars max
+#   CLUSTER_ID: 12 chars max
+#   MAS_INSTANCE_ID: 12 chars max (optional)
+#   MAS_APP_ID: 16 chars max (optional)
+#   DEPENDENCY: 8 chars max (optional)
+#
+#   After the 4 chars reserved for delimiters this results in names of max 58 in length, leaving
+#   us with 6 chars of headroom in case of future requirements.
+#
+# If the first parameter does not match the "generated(<type>)" directive, this indicates that a named
+# storage class was specified, so this function will just return the first parameter unchanged.
+function generate_storage_class_name() {
+  INPUT_STORAGE_CLASS_NAME="$1"
+  CLUSTER_ID="${2}"
+  MAS_INSTANCE_ID="${3}"
+  MAS_APP_ID="${4}"
+  DEPENDENCY="${5}"
+
+  STORAGE_CLASS_TYPE=$(parse_storage_class_name "${INPUT_STORAGE_CLASS_NAME}")
+  if [[ -z "${STORAGE_CLASS_TYPE}" ]]; then
+    echo "${INPUT_STORAGE_CLASS_NAME}"
+    exit 0
+  fi
+
+  # Build name dynamically based on available parameters
+  STORAGE_CLASS_NAME="${STORAGE_CLASS_TYPE}-${CLUSTER_ID}"
+  
+  if [[ -n "${MAS_INSTANCE_ID}" ]]; then
+    STORAGE_CLASS_NAME="${STORAGE_CLASS_NAME}-${MAS_INSTANCE_ID}"
+  fi
+  
+  if [[ -n "${MAS_APP_ID}" ]]; then
+    STORAGE_CLASS_NAME="${STORAGE_CLASS_NAME}-${MAS_APP_ID}"
+  fi
+  
+  if [[ -n "${DEPENDENCY}" ]]; then
+    STORAGE_CLASS_NAME="${STORAGE_CLASS_NAME}-${DEPENDENCY}"
+  fi
+  
+  echo "${STORAGE_CLASS_NAME}"
+}
+
+# Adds the storage class definition yaml to STORAGE_CLASS_DEFINITIONS_SO_FAR based on INPUT_STORAGE_CLASS_NAME, then echoes (i.e. "returns") STORAGE_CLASS_DEFINITIONS_SO_FAR
+# All other parameters are used to generates the name for the storage class (see generate_storage_class_name() above).
+# 
+# If INPUT_STORAGE_CLASS_NAME is a named storage class (indicating that no storage class definition is required), STORAGE_CLASS_DEFINITIONS_SO_FAR will be echoed unchanged
+# If it is a "generated(<type>)" directive, YAML describing the storage class type will be added to STORAGE_CLASS_DEFINITIONS_SO_FAR
+#
+# Currently supports <type>:
+#   efs - EFS file system ID will be fetched from AWS account looking up EFS by CreationToken matching the generated storage class name.
+#         NOTE: Assumes aws CLI already logged into an AWS account with creds authorised to run "aws efs describe-file-systems"
+#
+# If <type> is not supported, an error will be echoed to stderr and function will exit 1
+#
+# Example usage:
+#   export STORAGE_CLASS_DEFINITIONS
+#
+#   STORAGE_CLASS_DEFINITIONS=$(generate_storage_class_def "generated(efs)" "cluster1" "inst1" "app1" "dep1" "${STORAGE_CLASS_DEFINITIONS}") || exit 1
+#   STORAGE_CLASS_DEFINITIONS=$(generate_storage_class_def "generated(efs)" "cluster1" "inst1" "app1" "dep2" "${STORAGE_CLASS_DEFINITIONS}") || exit 1
+#   STORAGE_CLASS_DEFINITIONS=$(generate_storage_class_def "gp3"            "cluster1" "inst1" "app1" "dep3" "${STORAGE_CLASS_DEFINITIONS}") || exit 1
+# 
+#   echo "${STORAGE_CLASS_DEFINITIONS}"
+#
+#   # Output:
+#   #
+#   # efs-cluster1-inst1-app1-dep1:
+#   #   provisioner: efs.csi.aws.com
+#   #   parameters:
+#   #     fileSystemId: fs-000000000000001
+#   #     directoryPerms: "777"
+#   #     basePath: /
+#   #     gid: "0"
+#   #     uid: "0"
+#   #     provisioningMode: efs-ap
+#   # efs-cluster1-inst1-app1-dep2:
+#   #   provisioner: efs.csi.aws.com
+#   #   parameters:
+#   #     fileSystemId: fs-000000000000002
+#   #     directoryPerms: "777"
+#   #     basePath: /
+#   #     gid: "0"
+#   #     uid: "0"
+#   #     provisioningMode: efs-ap
+function generate_storage_class_def() {
+  INPUT_STORAGE_CLASS_NAME="$1"
+  CLUSTER_ID="${2}"
+  MAS_INSTANCE_ID="${3}"
+  MAS_APP_ID="${4}"
+  DEPENDENCY="${5}"
+  STORAGE_CLASS_DEFINITIONS_SO_FAR="$6"
+
+  STORAGE_CLASS_NAME=$(generate_storage_class_name "${INPUT_STORAGE_CLASS_NAME}" "${CLUSTER_ID}" "${MAS_INSTANCE_ID}" "${MAS_APP_ID}" "${DEPENDENCY}" )
+
+  STORAGE_CLASS_TYPE=$(parse_storage_class_name "${INPUT_STORAGE_CLASS_NAME}")
+  if [[ -z "${STORAGE_CLASS_TYPE}" ]]; then
+    # not a special generated(x) directive, so must be a named storage class
+    # do not add any new storage class definitions
+    echo "${STORAGE_CLASS_DEFINITIONS}"
+    return 0
+  elif [[ "${STORAGE_CLASS_TYPE}" == "efs" ]]; then
+
+    CREATION_TOKEN="${STORAGE_CLASS_NAME}"
+    # Use AWS_REGION if set, otherwise fall back to SM_AWS_REGION or AWS_DEFAULT_REGION
+    EFS_AWS_REGION="${AWS_REGION:-${SM_AWS_REGION:-${AWS_DEFAULT_REGION}}}"
+    if [[ -z "${EFS_AWS_REGION}" ]]; then
+      echo "AWS region not set. Please set AWS_REGION, SM_AWS_REGION, or AWS_DEFAULT_REGION environment variable." >&2
+      exit 1
+    fi
+    EFS_FILESYSTEM_ID=$(aws efs describe-file-systems --region "${EFS_AWS_REGION}" --creation-token "${CREATION_TOKEN}" --query 'FileSystems[0].FileSystemId' --output text)
+    if [[ -z "${EFS_FILESYSTEM_ID}" || "${EFS_FILESYSTEM_ID}" == "None" ]]; then
+      echo "Unable to find EFS Instance with CreationToken ${CREATION_TOKEN} in region ${EFS_AWS_REGION}. Aborting." >&2
+      exit 1
+    fi
+
+    STORAGE_CLASS_DEF='{"provisioner": "efs.csi.aws.com", "parameters": { "fileSystemId": "'${EFS_FILESYSTEM_ID}'", "directoryPerms": "777", "basePath": "/rosa-'${STORAGE_CLASS_NAME}'", "gid": "0", "uid": "0", "provisioningMode": "efs-ap" }}'
+  elif [[ "${STORAGE_CLASS_TYPE}" == "gp3" ]]; then
+    STORAGE_CLASS_DEF='{"provisioner": "ebs.csi.aws.com", "parameters": { "type": "gp3", "encrypted": "true" }, "volumeBindingMode": "WaitForFirstConsumer"}'
+  else
+    echo "Unsupported StorageClass type: ${STORAGE_CLASS_TYPE}" >&2
+    exit 1
+  fi
+
+  # Add storage class to dict STORAGE_CLASS_DEFINITIONS_SO_FAR using STORAGE_CLASS_NAME as the key
+  # No-op if key already exists
+  echo "${STORAGE_CLASS_DEFINITIONS_SO_FAR}" | yq e '(.'${STORAGE_CLASS_NAME}' // '"${STORAGE_CLASS_DEF}"') as $x | .'${STORAGE_CLASS_NAME}' = $x' -
+}
+
+# Reads comments from a GitHub Pull Request and validates Atlantis summary
+# Supports two comment types:
+#   1. "Plan"
+#   2. "Apply"
+#
+# Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - PR_NUMBER
+#   $5 - COMMENT_TYPE ("plan" or "apply") - default set to plan
+#   $6 - TIMEOUT_SECONDS (optional, default: 600 seconds / 10 minutes)
+#   $7 - POLL_INTERVAL (optional, default: 30 seconds)
+#
+# Validation Rules:
+#   Plan Summary: failed = 0
+#   Apply Summary: failed = 0
+#
+# Returns:
+#   0 - Valid summary found (passes validation)
+#   1 - Invalid summary or timeout/error
+#
+# Example usage:
+#   # Validate plan
+#   read_and_validate_pr_comments "github.com" "ibm-mas" "gitops-config" "123"
+#
+#   # Validate apply
+#   read_and_validate_pr_comments "github.com" "ibm-mas" "gitops-config" "123" "apply"
+function read_and_validate_pr_comments() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local PR_NUMBER=$4
+  local COMMENT_TYPE=${5:-"plan"}
+  local TIMEOUT_SECONDS=${6:-3600}
+  local POLL_INTERVAL=${7:-30}
+
+  echo "" >&2
+  echo "$(logts) read_and_validate_pr_comments" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "PR Number: #${PR_NUMBER}" >&2
+  echo "Comment Type: ${COMMENT_TYPE}" >&2
+  echo "Timeout: ${TIMEOUT_SECONDS} seconds" >&2
+  echo "Poll Interval: ${POLL_INTERVAL} seconds" >&2
+  echo "=================================================" >&2
+  if [[ -z "$(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" ]]; then
+    echo " Error: no GitHub credentials, set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GITHUB_PAT" >&2
+    echo "(a GitHub App needs to be installed on ${GITHUB_ORG}/${GITHUB_REPO})" >&2
+    echo "Failed"
+    return 0
+  fi
+
+  # Set summary header based on comment type
+
+  # GitHub API URL for PR comments
+  local COMMENT_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/issues/${PR_NUMBER}/comments"
+
+  local END_TIME=$(( $(date +%s) + TIMEOUT_SECONDS ))
+  local CHECK_COUNT=0
+
+  echo "Monitoring PR #${PR_NUMBER} for Atlantis ${COMMENT_TYPE} summary..." >&2
+
+  while [ "$(date +%s)" -lt "$END_TIME" ]; do
+    ((CHECK_COUNT++))
+    echo "" >&2
+    echo "Check #${CHECK_COUNT}: Fetching PR comments..." >&2
+
+    # Fetch all comments
+    set +o pipefail
+    COMMENTS_JSON=$(curl -s \
+      -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+      -H "Accept: application/vnd.github.v3+json" \
+      "${COMMENT_API_URL}")
+    CURL_RC=$?
+    set -o pipefail
+
+    if [[ $CURL_RC -ne 0 ]]; then
+      echo " Error: Failed to fetch comments (curl returned ${CURL_RC})" >&2
+      echo "Failed"
+      return 0
+    fi
+
+    COMMENT_BODIES=$(echo "$COMMENTS_JSON" | jq -r '.[].body')
+    echo $COMMENT_BODIES >&2
+
+    # Look for the appropriate summary in comments
+    if [[ "${COMMENT_TYPE}" == "plan" ]]; then
+      # Check for Plan Error first
+      if echo "$COMMENT_BODIES" | grep -qE "Plan Error"; then
+        echo " FAILED: Found 'Plan Error' in PR comments" >&2
+        echo "=================================================" >&2
+        echo "Failed"
+        return 0
+      fi
+
+      # Check for individual plan details (Plan: X to add, Y to change, Z to destroy)
+      MATCH=$(echo "$COMMENT_BODIES" | grep -oE "Plan: [0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy")
+
+      if [[ -n "$MATCH" ]]; then
+        echo " SUCCESS: Found individual plan details in comments" >&2
+        echo "  Matched Plan: $MATCH" >&2
+        echo "=================================================" >&2
+        echo "Passed"
+        return 0
+      fi
+
+      # Check for plan summary line
+      PLAN_SUMMARY=$(grep -E "[0-9]+ projects, [0-9]+ with changes, [0-9]+ with no changes, [0-9]+ failed" <<< "$COMMENT_BODIES" | head -n 1)
+
+      if [[ -n "$PLAN_SUMMARY" ]]; then
+        echo "PLAN_SUMMARY: "$PLAN_SUMMARY >&2
+        echo "Found Atlantis plan summary line: $PLAN_SUMMARY" >&2
+        # Trim whitespace and match the pattern
+        PLAN_SUMMARY=$(echo "$PLAN_SUMMARY" | xargs)
+        [[ "$PLAN_SUMMARY" =~ ([0-9]+)\ projects,\ ([0-9]+)\ with\ changes,\ ([0-9]+)\ with\ no\ changes,\ ([0-9]+)\ failed ]]
+        PROJECTS="${BASH_REMATCH[1]}"
+        WITH_CHANGES="${BASH_REMATCH[2]}"
+        NO_CHANGES="${BASH_REMATCH[3]}"
+        FAILED="${BASH_REMATCH[4]}"
+
+        echo "" >&2
+        echo "Parsed Plan Summary:" >&2
+        echo "  Total Projects: ${PROJECTS}" >&2
+        echo "  With Changes: ${WITH_CHANGES}" >&2
+        echo "  No Changes: ${NO_CHANGES}" >&2
+        echo "  Failed: ${FAILED}" >&2
+        echo "" >&2
+
+        # Validation: failed should be 0 and (with_changes + no_changes) should equal total_projects
+        local SUCCESSFUL=$(( WITH_CHANGES + NO_CHANGES ))
+
+        if [[ "${FAILED}" -eq 0 && "${SUCCESSFUL}" -eq "${PROJECTS}" ]]; then
+          echo "  SUCCESS: Atlantis plan validation passed!" >&2
+          echo "  - All ${PROJECTS} projects succeeded" >&2
+          echo "  - 0 failures detected" >&2
+          echo "=================================================" >&2
+          echo "Passed"
+          return 0
+        else
+          echo "  FAILED: Atlantis plan validation failed!" >&2
+          echo "  - Expected: ${PROJECTS} successful projects, 0 failures" >&2
+          echo "  - Actual: ${SUCCESSFUL} successful projects, ${FAILED} failures" >&2
+          echo "=================================================" >&2
+          echo "Failed"
+          return 0
+        fi
+      fi
+
+      # If none of the patterns found, wait and continue
+      echo "  Warning: No Atlantis plan indicators found in PR comments yet" >&2
+      sleep "$POLL_INTERVAL"
+      continue
+    else
+      # Apply Summary
+      # Check for Apply Error first
+      if echo "$COMMENT_BODIES" | grep -qE "Apply Error"; then
+        echo " FAILED: Found 'Apply Error' in PR comments" >&2
+        echo "=================================================" >&2
+        echo "Failed"
+        return 0
+      fi
+
+      # Check for individual apply completion details
+      APPLY_MATCH=$(echo "$COMMENT_BODIES" | grep -oE "Apply complete! Resources: [0-9]+ added, [0-9]+ changed, [0-9]+ destroyed")
+      if echo "$COMMENT_BODIES" | grep -qE "Apply complete! Resources: [0-9]+ added, [0-9]+ changed, [0-9]+ destroyed"; then
+        echo " SUCCESS: Found individual apply completion details in comments" >&2
+       echo "  Matched Apply: $APPLY_MATCH" >&2
+        echo "=================================================" >&2
+        echo "Passed"
+        return 0
+      fi
+
+      # Extract the apply summary line
+      # Format: "X projects, Y successful, Z failed, W errored"
+      APPLY_SUMMARY=$(echo "$COMMENT_BODIES" | grep -E "[0-9]+ projects, [0-9]+ successful, [0-9]+ failed, [0-9]+ errored")
+
+      if [[ -n "$APPLY_SUMMARY" ]]; then
+        echo "Found Atlantis Apply summary line: $APPLY_SUMMARY" >&2
+        # Trim whitespace and match the pattern
+        APPLY_SUMMARY=$(echo "$APPLY_SUMMARY" | xargs)
+        [[ "$APPLY_SUMMARY" =~ ([0-9]+)\ projects,\ ([0-9]+)\ successful,\ ([0-9]+)\ failed,\ ([0-9]+)\ errored ]]
+        PROJECTS="${BASH_REMATCH[1]}"
+        SUCCESSFUL="${BASH_REMATCH[2]}"
+        FAILED="${BASH_REMATCH[3]}"
+        ERRORED="${BASH_REMATCH[4]}"
+
+        echo "" >&2
+        echo "Parsed Apply Summary:" >&2
+        echo "  Total Projects: ${PROJECTS}" >&2
+        echo "  Successful: ${SUCCESSFUL}" >&2
+        echo "  Failed: ${FAILED}" >&2
+        echo "  Errored: ${ERRORED}" >&2
+        echo "" >&2
+
+        if [[ "${FAILED}" -eq 0 && "${ERRORED}" -eq 0 && "${SUCCESSFUL}" -eq "${PROJECTS}" ]]; then
+          echo " SUCCESS: Atlantis apply validation passed!" >&2
+          echo "  - All ${PROJECTS} projects succeeded" >&2
+          echo "  - 0 failures detected" >&2
+          echo "  - 0 errors detected" >&2
+          echo "=================================================" >&2
+          echo "Passed"
+          return 0
+        else
+          echo " FAILED: Atlantis apply validation failed!" >&2
+          echo "  - Expected: ${PROJECTS} successful projects, 0 failures, 0 errors" >&2
+          echo "  - Actual: ${SUCCESSFUL} successful, ${FAILED} failed, ${ERRORED} errored" >&2
+          echo "=================================================" >&2
+          echo "Failed"
+          return 0
+        fi
+      fi
+
+      # If none of the patterns found, wait and continue
+      echo "  Warning: No Atlantis apply indicators found in PR comments yet" >&2
+      sleep "$POLL_INTERVAL"
+      continue
+    fi
+
+    echo "  Atlantis ${COMMENT_TYPE} summary not found yet, waiting ${POLL_INTERVAL} seconds..." >&2
+    sleep "$POLL_INTERVAL"
+  done
+
+  echo "" >&2
+  echo " TIMEOUT: Atlantis ${COMMENT_TYPE} summary not found within ${TIMEOUT_SECONDS} seconds" >&2
+  echo "=================================================" >&2
+  echo "Failed"
+  return 0
+}
+
+#  Posts a comment to a GitHub Pull Request
+#
+#  Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - PR_NUMBER
+#   $5 - COMMENT_BODY (the comment text to post)
+#
+#  Returns:
+#   0 - Comment posted successfully
+#   1 - Failed to post comment
+#
+#  Example usage:
+#   comment_on_pr "github.com" "ibm-mas" "gitops-config" "123" "atlantis plan"
+# 
+#  Posts a comment to a GitHub Pull Request
+#  Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - PR_NUMBER
+#   $5 - COMMENT_BODY (the comment text to post)
+#
+#  Returns:
+#   0 - Comment posted successfully
+#   1 - Failed to post comment
+#
+#  Example usage:
+#   comment_on_pr "github.com" "ibm-mas" "gitops-config" "123" "atlantis plan"
+function comment_on_pr() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local PR_NUMBER=$4
+  local COMMENT_BODY="$5"
+
+  echo "" >&2
+  echo "$(logts) comment_on_pr" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "PR Number: #${PR_NUMBER}" >&2
+  echo "Comment: ${COMMENT_BODY}" >&2
+  echo "=================================================" >&2
+
+  if [[ -z "$(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" ]]; then
+    echo " Error: no GitHub credentials, set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GITHUB_PAT" >&2
+    echo "(a GitHub App needs to be installed on ${GITHUB_ORG}/${GITHUB_REPO})" >&2
+    return 0
+  fi
+
+  # GitHub API URL for PR comments
+  local COMMENT_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/issues/${PR_NUMBER}/comments"
+
+  # Create comment payload
+  local COMMENT_DATA=$(jq -n --arg body "${COMMENT_BODY}" '{body: $body}')
+
+  # Post comment
+  set +o pipefail
+  local COMMENT_RESPONSE=$(curl -s -X POST \
+    -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+    -H "Accept: application/vnd.github.v3+json" \
+    -H "Content-Type: application/json" \
+    -d "${COMMENT_DATA}" \
+    "${COMMENT_API_URL}")
+  local CURL_RC=$?
+  set -o pipefail
+
+  if [[ $CURL_RC -ne 0 ]]; then
+    echo " Error: Failed to post comment (curl returned ${CURL_RC})" >&2
+    return 0
+  fi
+
+  local COMMENT_ID=$(echo "${COMMENT_RESPONSE}" | jq -r '.id' 2>/dev/null)
+
+  if [[ -z "${COMMENT_ID}" || "${COMMENT_ID}" == "null" ]]; then
+    echo " Error: Failed to post comment" >&2
+    echo "Response: ${COMMENT_RESPONSE}" >&2
+    return 0
+  fi
+
+  echo " Comment posted successfully (ID: ${COMMENT_ID})" >&2
+  echo "true"
+  return 0
+}
+
+# Merges a GitHub Pull Request
+# Includes retry mechanism with 60-second wait between attempts
+#
+# Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - PR_NUMBER
+#   $5 - MERGE_METHOD (optional, default: "merge", options: "merge", "squash", "rebase")
+#   $6 - COMMIT_TITLE (optional, custom merge commit title)
+#   $7 - COMMIT_MESSAGE (optional, custom merge commit message)
+#   $8 - MAX_RETRIES (optional, default: 3)
+#   $9 - RETRY_DELAY (optional, default: 60 seconds)
+#
+# Returns:
+#   0 - PR merged successfully
+#   1 - Failed to merge PR after all retries
+#
+# Example usage:
+#   # Simple merge
+#   merge_pr "github.com" "ibm-mas" "gitops-config" "123"
+#
+#   # Squash merge with custom message
+#   merge_pr "github.com" "ibm-mas" "gitops-config" "123" "squash" "Custom title" "Custom message"
+#
+#   # With custom retry settings
+#   merge_pr "github.com" "ibm-mas" "gitops-config" "123" "merge" "" "" 5 60
+function merge_pr() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local PR_NUMBER=$4
+  local COMMIT_TITLE="$5"
+  local COMMIT_MESSAGE=${6:-""}
+  local MERGE_METHOD=${7:-"merge"}
+  local MAX_RETRIES=${8:-3}
+  local RETRY_DELAY=${9:-60}
+
+  echo "" >&2
+  echo "$(logts) merge_pr" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "PR Number: #${PR_NUMBER}" >&2
+  echo "Merge Method: ${MERGE_METHOD}" >&2
+  echo "Max Retries: ${MAX_RETRIES}" >&2
+  echo "Retry Delay: ${RETRY_DELAY} seconds" >&2
+  echo "=================================================" >&2
+
+  if [[ -z "$(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" ]]; then
+    echo " Error: no GitHub credentials, set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GITHUB_PAT" >&2
+    echo "(a GitHub App needs to be installed on ${GITHUB_ORG}/${GITHUB_REPO})" >&2
+    return 0
+  fi
+
+  # Validate merge method
+  if [[ "${MERGE_METHOD}" != "merge" && "${MERGE_METHOD}" != "squash" && "${MERGE_METHOD}" != "rebase" ]]; then
+    echo " Error: Invalid MERGE_METHOD '${MERGE_METHOD}'. Must be 'merge', 'squash', or 'rebase'" >&2
+    return 0
+  fi
+
+  # GitHub API URL for merging the PR
+  local MERGE_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/pulls/${PR_NUMBER}/merge"
+
+  # Build merge payload
+  local MERGE_DATA
+  if [[ -n "${COMMIT_TITLE}" && -n "${COMMIT_MESSAGE}" ]]; then
+    MERGE_DATA=$(jq -n \
+      --arg method "${MERGE_METHOD}" \
+      --arg title "${COMMIT_TITLE}" \
+      --arg message "${COMMIT_MESSAGE}" \
+      '{merge_method: $method, commit_title: $title, commit_message: $message}')
+  elif [[ -n "${COMMIT_TITLE}" ]]; then
+    MERGE_DATA=$(jq -n \
+      --arg method "${MERGE_METHOD}" \
+      --arg title "${COMMIT_TITLE}" \
+      '{merge_method: $method, commit_title: $title}')
+  else
+    MERGE_DATA=$(jq -n \
+      --arg method "${MERGE_METHOD}" \
+      '{merge_method: $method}')
+  fi
+
+  # Retry loop
+  for (( attempt=1; attempt<=${MAX_RETRIES}; attempt++ )); do
+    echo "" >&2
+    echo "$(logts) Attempt ${attempt} of ${MAX_RETRIES}: Merging PR #${PR_NUMBER}..." >&2
+    echo "-------------------------------------------------" >&2
+
+    # Attempt to merge the PR
+    set +o pipefail
+    local MERGE_RESPONSE=$(curl -s -X PUT \
+      -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+      -H "Accept: application/vnd.github.v3+json" \
+      -H "Content-Type: application/json" \
+      -d "${MERGE_DATA}" \
+      "${MERGE_API_URL}")
+    local CURL_RC=$?
+    set -o pipefail
+
+    if [[ $CURL_RC -ne 0 ]]; then
+      echo " Error: curl failed with return code ${CURL_RC}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo "⏳ Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to merge PR after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+
+    local MERGED=$(echo "${MERGE_RESPONSE}" | jq -r '.merged' 2>/dev/null)
+    local MESSAGE=$(echo "${MERGE_RESPONSE}" | jq -r '.message' 2>/dev/null)
+    local SHA=$(echo "${MERGE_RESPONSE}" | jq -r '.sha' 2>/dev/null)
+
+    if [[ "${MERGED}" == "true" ]]; then
+      echo "" >&2
+      echo " PR #${PR_NUMBER} merged successfully!" >&2
+      echo "Merge SHA: ${SHA}" >&2
+      echo "Message: ${MESSAGE}" >&2
+      echo "=================================================" >&2
+      echo "true"
+      return 0
+    else
+      echo " Error: Failed to merge PR" >&2
+      echo "Message: ${MESSAGE}" >&2
+      echo "Response: ${MERGE_RESPONSE}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo "⏳ Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to merge PR after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+  done
+
+  return 0
+}
+
+# Approves a GitHub Pull Request
+# Uses APPROVAL_TOKEN  variable for authentication
+# Includes retry mechanism with configurable wait between attempts
+#
+# Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - PR_NUMBER
+#   $5 - APPROVAL_TOKEN
+#   $6 - MAX_RETRIES (optional, default: 3)
+#   $7 - RETRY_DELAY (optional, default: 60 seconds)
+#
+# Returns:
+#   0 - PR approved successfully
+#   1 - Failed to approve PR after all retries
+#
+# Example usage:
+#   approve_pr "github.com" "ibm-mas" "gitops-config" "123"
+#   approve_pr "github.com" "ibm-mas" "gitops-config" "123" 5 60
+function approve_pr() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local PR_NUMBER=$4
+  local APPROVAL_TOKEN=$5
+  local MAX_RETRIES=${6:-3}
+  local RETRY_DELAY=${7:-60}
+
+  echo "" >&2
+  echo "$(logts) approve_pr" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "PR Number: #${PR_NUMBER}" >&2
+  echo "Max Retries: ${MAX_RETRIES}" >&2
+  echo "Retry Delay: ${RETRY_DELAY} seconds" >&2
+  echo "=================================================" >&2
+
+  if [[ -z "${APPROVAL_TOKEN}" ]]; then
+    echo " Error: APPROVAL_TOKEN environment variable is not set" >&2
+    echo "Please provide APPROVAL_TOKEN with a valid GitHub Personal Access Token" >&2
+    return 1
+  fi
+
+  # GitHub API URL for PR reviews
+  local REVIEW_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/pulls/${PR_NUMBER}/reviews"
+  # Create approval payload
+  local APPROVAL_DATA=$(jq -n \
+    --arg event "APPROVE" \
+    --arg body "Approved via automation" \
+    '{event: $event, body: $body}')
+
+  # Retry loop
+  for (( attempt=1; attempt<=${MAX_RETRIES}; attempt++ )); do
+    echo "" >&2
+    echo "$(logts) Attempt ${attempt} of ${MAX_RETRIES}: Approving PR #${PR_NUMBER}..." >&2
+    echo "-------------------------------------------------" >&2
+
+    # Attempt to approve the PR
+    set +o pipefail
+    local APPROVAL_RESPONSE=$(curl -s -X POST \
+      -H "Authorization: token ${APPROVAL_TOKEN}" \
+      -H "Accept: application/vnd.github.v3+json" \
+      -H "Content-Type: application/json" \
+      -d "${APPROVAL_DATA}" \
+      "${REVIEW_API_URL}")
+    local CURL_RC=$?
+    set -o pipefail
+
+    if [[ $CURL_RC -ne 0 ]]; then
+      echo " Error: curl failed with return code ${CURL_RC}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo "⏳ Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to approve PR after ${MAX_RETRIES} attempts" >&2
+        return 1
+      fi
+    fi
+
+    local REVIEW_STATE=$(echo "${APPROVAL_RESPONSE}" | jq -r '.state' 2>/dev/null)
+    local REVIEW_ID=$(echo "${APPROVAL_RESPONSE}" | jq -r '.id' 2>/dev/null)
+    local ERROR_MESSAGE=$(echo "${APPROVAL_RESPONSE}" | jq -r '.message' 2>/dev/null)
+
+    if [[ "${REVIEW_STATE}" == "APPROVED" ]]; then
+      echo "" >&2
+      echo " PR #${PR_NUMBER} approved successfully!" >&2
+      echo "Review ID: ${REVIEW_ID}" >&2
+      echo "=================================================" >&2
+      echo "true"
+      return 0
+    else
+      echo " Error: Failed to approve PR" >&2
+      if [[ -n "${ERROR_MESSAGE}" && "${ERROR_MESSAGE}" != "null" ]]; then
+        echo "Error Message: ${ERROR_MESSAGE}" >&2
+      fi
+      echo "Response: ${APPROVAL_RESPONSE}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo " Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to approve PR after ${MAX_RETRIES} attempts" >&2
+        return 1
+      fi
+    fi
+  done
+
+  return 1
+}
+
+# Creates a Pull Request from an existing branch if none of the PR already exists
+# It assumes the branch already exists with commits and just creates a PR from it
+#
+# Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - HEAD_BRANCH (existing branch with commits)
+#   $5 - BASE_BRANCH (target branch for PR, e.g., "main")
+#   $6 - PR_TITLE
+#   $7 - PR_BODY
+#
+# Returns:
+#   PR_NUMBER - The number of the created PR (echoed to stdout)
+#   Exits with 1 if PR creation fails or if open PRs already exist
+#
+# Example usage:
+#   PR_NUMBER=$(create_single_threaded_pr \
+#     "github.com" \
+#     "ibm-mas" \
+#     "gitops-config" \
+#     "gitops-iac-account1-cluster1-inst1-20250112-193000" \
+#     "main" \
+#     "GitOps IAC: EFS and S3 configuration" \
+#     "This PR contains infrastructure changes")
+#
+#   if [[ $? -eq 0 ]]; then
+#     echo "Created PR #${PR_NUMBER}"
+#   fi
+function create_single_threaded_pr() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local HEAD_BRANCH=$4
+  local BASE_BRANCH=$5
+  local PR_TITLE="$6"
+  local PR_BODY="$7"
+
+  echo "" >&2
+  echo "$(logts) create_single_threaded_pr" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "Head Branch: ${HEAD_BRANCH}" >&2
+  echo "Base Branch: ${BASE_BRANCH}" >&2
+  echo "PR Title: ${PR_TITLE}" >&2
+  echo "=================================================" >&2
+
+  if [[ -z "$(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" ]]; then
+    echo " Error: no GitHub credentials, set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GITHUB_PAT" >&2
+    echo "(a GitHub App needs to be installed on ${GITHUB_ORG}/${GITHUB_REPO})" >&2
+    exit 1
+  fi
+
+  # Step 1: Check for existing open PRs
+  echo "" >&2
+  echo "$(logts) Checking for existing open PRs..." >&2
+  echo "-------------------------------------------------" >&2
+
+  local API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/pulls?state=open"
+
+  set +o pipefail
+  local OPEN_PRS=$(curl -s -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+    -H "Accept: application/vnd.github.v3+json" \
+    "${API_URL}")
+  local CURL_RC=$?
+  set -o pipefail
+
+  if [[ $CURL_RC -ne 0 ]]; then
+    echo " Error: Failed to check for existing PRs (curl returned ${CURL_RC})" >&2
+    exit 1
+  fi
+
+  local OPEN_PR_COUNT=$(echo "${OPEN_PRS}" | jq '. | length' 2>/dev/null)
+
+  if [[ -z "${OPEN_PR_COUNT}" || "${OPEN_PR_COUNT}" == "null" ]]; then
+    echo " Error: Failed to parse PR list from GitHub API" >&2
+    echo "Response: ${OPEN_PRS}" >&2
+    exit 1
+  fi
+
+  if [[ "$OPEN_PR_COUNT" -gt 0 ]]; then
+    echo "  Found ${OPEN_PR_COUNT} open PR(s) in ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+    echo "Existing PRs:" >&2
+    echo "${OPEN_PRS}" | jq -r '.[] | "  #\(.number): \(.title) (\(.head.ref) -> \(.base.ref))"' >&2
+    echo "" >&2
+    echo "Please merge or close existing PRs first." >&2
+    exit 1
+  fi
+
+  echo "✓ No open PRs found, proceeding with PR creation..." >&2
+
+  # Step 2: Create PR from existing branch
+  echo "" >&2
+  echo "$(logts) Creating Pull Request..." >&2
+  echo "-------------------------------------------------" >&2
+
+  local PR_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/pulls"
+
+  local PR_DATA=$(jq -n \
+    --arg title "${PR_TITLE}" \
+    --arg body "${PR_BODY}" \
+    --arg head "${HEAD_BRANCH}" \
+    --arg base "${BASE_BRANCH}" \
+    '{title: $title, body: $body, head: $head, base: $base}')
+
+  set +o pipefail
+  local PR_RESPONSE=$(curl -s -X POST \
+    -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+    -H "Accept: application/vnd.github.v3+json" \
+    -H "Content-Type: application/json" \
+    -d "${PR_DATA}" \
+    "${PR_API_URL}")
+  CURL_RC=$?
+  set -o pipefail
+
+  if [[ $CURL_RC -ne 0 ]]; then
+    echo " Failed to create Pull Request (curl returned ${CURL_RC})" >&2
+    exit 1
+  fi
+
+  local PR_URL=$(echo "${PR_RESPONSE}" | jq -r '.html_url' 2>/dev/null)
+  local PR_NUMBER=$(echo "${PR_RESPONSE}" | jq -r '.number' 2>/dev/null)
+
+  if [[ -z "${PR_URL}" || "${PR_URL}" == "null" ]]; then
+    echo " Failed to create Pull Request" >&2
+    echo "Response: ${PR_RESPONSE}" >&2
+    exit 1
+  fi
+
+  echo "" >&2
+  echo " Pull Request #${PR_NUMBER} created successfully!" >&2
+  echo "URL: ${PR_URL}" >&2
+  echo "=================================================" >&2
+
+  # Return the PR number
+  echo "${PR_NUMBER}"
+}
+
+# Closes a GitHub Pull Request without merging
+# Includes retry mechanism with 60-second wait between attempts
+#
+# Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.com")
+#   $2 - GITHUB_ORG
+#   $3 - GITHUB_REPO
+#   $4 - PR_NUMBER
+#   $5 - MAX_RETRIES (optional, default: 3)
+#   $6 - RETRY_DELAY (optional, default: 60 seconds)
+#
+# Returns:
+#   0 - PR closed successfully
+#   1 - Failed to close PR after all retries
+#
+# Example usage:
+#   close_pr "github.com" "ibm-mas" "gitops-config" "123"
+#   close_pr "github.com" "ibm-mas" "gitops-config" "123" 5 60
+function close_pr() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local PR_NUMBER=$4
+  local MAX_RETRIES=${5:-3}
+  local RETRY_DELAY=${6:-60}
+
+  echo "" >&2
+  echo "$(logts) close_pr" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "PR Number: #${PR_NUMBER}" >&2
+  echo "Max Retries: ${MAX_RETRIES}" >&2
+  echo "Retry Delay: ${RETRY_DELAY} seconds" >&2
+  echo "=================================================" >&2
+
+  if [[ -z "$(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" ]]; then
+    echo " Error: no GitHub credentials, set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GITHUB_PAT" >&2
+    echo "(a GitHub App needs to be installed on ${GITHUB_ORG}/${GITHUB_REPO})" >&2
+    return 0
+  fi
+
+  # GitHub API URL for the specific PR
+  local PR_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/pulls/${PR_NUMBER}"
+
+  # Create payload to close the PR
+  local CLOSE_DATA=$(jq -n '{state: "closed"}')
+
+  # Retry loop
+  for (( attempt=1; attempt<=${MAX_RETRIES}; attempt++ )); do
+    echo "" >&2
+    echo "$(logts) Attempt ${attempt} of ${MAX_RETRIES}: Closing PR #${PR_NUMBER}..." >&2
+    echo "-------------------------------------------------" >&2
+
+    # Close the PR
+    set +o pipefail
+    local CLOSE_RESPONSE=$(curl -s -X PATCH \
+      -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+      -H "Accept: application/vnd.github.v3+json" \
+      -H "Content-Type: application/json" \
+      -d "${CLOSE_DATA}" \
+      "${PR_API_URL}")
+    local CURL_RC=$?
+    set -o pipefail
+
+    if [[ $CURL_RC -ne 0 ]]; then
+      echo " Error: curl failed with return code ${CURL_RC}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo " Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to close PR after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+
+    local PR_STATE=$(echo "${CLOSE_RESPONSE}" | jq -r '.state' 2>/dev/null)
+    local PR_URL=$(echo "${CLOSE_RESPONSE}" | jq -r '.html_url' 2>/dev/null)
+
+    if [[ -z "${PR_STATE}" || "${PR_STATE}" == "null" ]]; then
+      echo " Error: Failed to parse response" >&2
+      echo "Response: ${CLOSE_RESPONSE}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo " Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to close PR after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+
+    if [[ "${PR_STATE}" == "closed" ]]; then
+      echo "" >&2
+      echo " PR #${PR_NUMBER} closed successfully!" >&2
+      echo "URL: ${PR_URL}" >&2
+      echo "=================================================" >&2
+      return 0
+    else
+      echo " Error: PR state is '${PR_STATE}', expected 'closed'" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo " Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to close PR after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+  done
+  return 0
+}
+
+# -----------------------------------------------------------------------------
+# Delete a branch from a GitHub repository
+# -----------------------------------------------------------------------------
+# Usage:
+#   delete_branch "github.com" "ibm-mas" "gitops-config" "feature-branch" 3 60
+# Parameters:
+#   $1 - GITHUB_HOST (e.g., "github.ibm.com")
+#   $2 - GITHUB_ORG (e.g., "ibm-mas")
+#   $3 - GITHUB_REPO (e.g., "gitops-config")
+#   $4 - BRANCH_NAME (e.g., "feature-branch")
+#   $5 - MAX_RETRIES (optional, default: 3)
+#   $6 - RETRY_DELAY (optional, default: 60 seconds)
+# Returns:
+#   0 on success or failure (logs errors to stderr)
+# Example:
+#   delete_branch "github.com" "ibm-mas" "gitops-config" "feature-branch" 5 60
+function delete_branch() {
+  local GITHUB_HOST=$1
+  local GITHUB_ORG=$2
+  local GITHUB_REPO=$3
+  local BRANCH_NAME=$4
+  local MAX_RETRIES=${5:-3}
+  local RETRY_DELAY=${6:-60}
+
+  echo "" >&2
+  echo "$(logts) delete_branch" >&2
+  echo "=================================================" >&2
+  echo "Repository: ${GITHUB_ORG}/${GITHUB_REPO}" >&2
+  echo "Branch: ${BRANCH_NAME}" >&2
+  echo "Max Retries: ${MAX_RETRIES}" >&2
+  echo "Retry Delay: ${RETRY_DELAY} seconds" >&2
+  echo "=================================================" >&2
+
+  if [[ -z "$(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" ]]; then
+    echo " Error: no GitHub credentials, set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GITHUB_PAT" >&2
+    echo "(a GitHub App needs to be installed on ${GITHUB_ORG}/${GITHUB_REPO})" >&2
+    return 0
+  fi
+
+  # Validate branch name is not a protected branch
+  if [[ "${BRANCH_NAME}" == "main" || "${BRANCH_NAME}" == "master" || "${BRANCH_NAME}" == "develop" ]]; then
+    echo " Error: Cannot delete protected branch '${BRANCH_NAME}'" >&2
+    return 0
+  fi
+
+  # GitHub API URL for deleting the branch
+  local BRANCH_API_URL="https://api.${GITHUB_HOST}/repos/${GITHUB_ORG}/${GITHUB_REPO}/git/refs/heads/${BRANCH_NAME}"
+
+  # Retry loop
+  for (( attempt=1; attempt<=${MAX_RETRIES}; attempt++ )); do
+    echo "" >&2
+    echo "$(logts) Attempt ${attempt} of ${MAX_RETRIES}: Deleting branch '${BRANCH_NAME}'..." >&2
+    echo "-------------------------------------------------" >&2
+
+    # Delete the branch
+    set +o pipefail
+    local DELETE_RESPONSE=$(curl -s -X DELETE \
+      -H "Authorization: token $(github_api_token "${GITHUB_HOST}" "${GITHUB_ORG}" "${GITHUB_REPO}")" \
+      -H "Accept: application/vnd.github.v3+json" \
+      "${BRANCH_API_URL}")
+    local CURL_RC=$?
+    set -o pipefail
+
+    if [[ $CURL_RC -ne 0 ]]; then
+      echo " Error: curl failed with return code ${CURL_RC}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo " Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to delete branch after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+
+    # Check if the response is empty (successful deletion) or contains an error
+    if [[ -z "${DELETE_RESPONSE}" ]]; then
+      echo "" >&2
+      echo " Branch '${BRANCH_NAME}' deleted successfully!" >&2
+      echo "=================================================" >&2
+      return 0
+    fi
+
+    # Check for error message in response
+    local ERROR_MESSAGE=$(echo "${DELETE_RESPONSE}" | jq -r '.message' 2>/dev/null)
+    
+    if [[ -n "${ERROR_MESSAGE}" && "${ERROR_MESSAGE}" != "null" ]]; then
+      # Check if branch doesn't exist (already deleted)
+      if [[ "${ERROR_MESSAGE}" == *"Reference does not exist"* || "${ERROR_MESSAGE}" == *"Not Found"* ]]; then
+        echo "" >&2
+        echo " Branch '${BRANCH_NAME}' does not exist (may have been already deleted)" >&2
+        echo "=================================================" >&2
+        return 0
+      fi
+      
+      echo " Error: ${ERROR_MESSAGE}" >&2
+      if [[ ${attempt} -lt ${MAX_RETRIES} ]]; then
+        echo " Waiting ${RETRY_DELAY} seconds before retry..." >&2
+        sleep ${RETRY_DELAY}
+        continue
+      else
+        echo " Failed to delete branch after ${MAX_RETRIES} attempts" >&2
+        return 0
+      fi
+    fi
+
+    # If we get here with a response but no error, consider it successful
+    echo "" >&2
+    echo " Branch '${BRANCH_NAME}' deleted successfully!" >&2
+    echo "=================================================" >&2
+    return 0
+  done
+  return 0
+}

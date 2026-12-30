@@ -1,0 +1,73 @@
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: mas-devops-suite-verify
+spec:
+  params:
+    {{ lookup('template', task_src_dir ~ '/common/cli-params.yml.j2') | indent(4) }}
+
+    # General
+    - name: mas_instance_id
+      type: string
+    - name: mas_routing_mode
+      type: string
+      default: ""
+    - name: mas_manual_route_mgmt
+      type: string
+      default: ""
+
+  stepTemplate:
+    env:
+      {{ lookup('template', task_src_dir ~ '/common/cli-env.yml.j2') | indent(6) }}
+
+      # General
+      - name: MAS_INSTANCE_ID
+        value: $(params.mas_instance_id)
+      - name: MAS_ROUTING_MODE
+        value: $(params.mas_routing_mode)
+      - name: MAS_MANUAL_ROUTE_MGMT
+        value: $(params.mas_manual_route_mgmt)
+
+  steps:
+    # Run the suite verification role
+    - name: suite-verify
+      command:
+        - /opt/app-root/src/run-role.sh
+        - suite_verify
+      image: "quay.io/ibmmas/cli:latest"
+      imagePullPolicy: $(params.image_pull_policy)
+
+    # If configmap/approval-suite-verify exists then set STATUS=pending and wait for it to be changed to "approved"
+    - name: suite-wait-for-approval
+      image: "quay.io/ibmmas/cli:latest"
+      imagePullPolicy: $(params.image_pull_policy)
+      command:
+        - /opt/app-root/src/wait-for-configmap.sh
+      env:
+        - name: NAMESPACE
+          value: $(context.taskRun.namespace)
+        - name: CONFIGMAP_NAME
+          value: approval-suite-verify
+        - name: CONFIGMAP_INITIAL_VALUE
+          value: pending
+        - name: CONFIGMAP_TARGET_VALUE
+          value: approved
+        - name: DELAY
+          valueFrom:
+            configMapKeyRef:
+              name: approval-suite-verify
+              key: DELAY
+              optional: true
+        - name: MAX_RETRIES
+          valueFrom:
+            configMapKeyRef:
+              name: approval-suite-verify
+              key: MAX_RETRIES
+              optional: true
+        - name: IGNORE_FAILURE
+          valueFrom:
+            configMapKeyRef:
+              name: approval-suite-verify
+              key: IGNORE_FAILURE
+              optional: true
